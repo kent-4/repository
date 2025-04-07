@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" th:href="@{/css/admin-dashboard.css}" />
+  </head>
+  <body>
+    <div class="container">
+      <h1>Admin Dashboard</h1>
+
+      <div id="error-message" class="error-message">
+        <p th:if="${errorMessage}" th:text="${errorMessage}"></p>
+      </div>
+
+      <div class="navbar">
+        <a
+          href="#appointments"
+          class="nav-link active"
+          data-section="appointments"
+          >Appointments</a
+        >
+        <a
+          href="#booked-services"
+          class="nav-link"
+          data-section="booked-services"
+          >Booked Services</a
+        >
+        <a href="#doctors" class="nav-link" data-section="doctors">Doctors</a>
+        <a href="#admins" class="nav-link" data-section="admins">Admins</a>
+        <a href="#services" class="nav-link" data-section="services"
+          >Services</a
+        >
+        <a href="#settings" class="nav-link" data-section="settings"
+          >Settings</a
+        >
+        <a th:href="@{/admin/add-doctor}" class="nav-link">Add Doctor</a>
+        <a th:href="@{/admin/add-admin}" class="nav-link">Add Admin</a>
+        <form
+          th:action="@{/logout}"
+          method="post"
+          style="display: inline"
+          class="logout"
+        >
+          <button type="submit" class="button button-cancel">Logout</button>
+        </form>
+      </div>
+
+      <div id="appointments" class="dashboard-section">
+    <h2>Appointments</h2>
+    <div class="status-tabs">
+        <button class="status-tab active" data-status="all">All</button>
+        <button class="status-tab" data-status="Pending">Pending</button>
+        <button class="status-tab" data-status="Confirmed">Confirmed</button>
+        <button class="status-tab" data-status="Cancelled">Cancelled</button>
+        <button class="status-tab" data-status="Done">Done</button>
+    </div>
+    <form th:action="@{/admin/dashboard}" method="get">
+        <div class="form-group">
+            <label for="search">Search:</label>
+            <input type="text" id="search" name="search" class="form-control" />
+            <button type="submit" class="button button-primary">Search</button>
+        </div>
+    </form>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Patient Name</th>
+                <th>Doctor Name</th>
+                <th>Appointment Date</th>
+                <th>Status</th>
+                <th>Booked At</th>
+                <th>Confirmed At</th>
+                <th>Completed At</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="appointment : ${appointments}">
+                <td th:text="${appointment.appointmentId}"></td>
+                <td th:text="${appointment.patient.firstName} + ' ' + ${appointment.patient.lastName}"></td>
+                <td th:text="${appointment.doctor.firstName} + ' ' + ${appointment.doctor.lastName}"></td>
+                <td th:text="${appointment.appointmentDate}"></td>
+                <td th:text="${appointment.status}"></td>
+                <td th:text="${appointment.createdAt != null ? #temporals.format(appointment.createdAt, 'yyyy-MM-dd HH:mm') : '-'}"></td>
+            <td th:text="${appointment.confirmedAt != null ? #temporals.format(appointment.confirmedAt, 'yyyy-MM-dd HH:mm') : '-'}"></td>
+            <td th:text="${appointment.completedAt != null ? #temporals.format(appointment.completedAt, 'yyyy-MM-dd HH:mm') : '-'}"></td>
+                <td>
+                    <a th:if="${appointment.status == 'Pending'}"
+                       th:href="@{'/admin/confirm/' + ${appointment.appointmentId}}"
+                       class="button button-primary">Confirm</a>
+                    <a th:if="${appointment.status == 'Pending' || appointment.status == 'Confirmed'}"
+                       th:href="@{'/admin/cancel/' + ${appointment.appointmentId}}"
+                       class="button button-cancel">Cancel</a>
+                    <a th:if="${appointment.status == 'Confirmed'}"
+                       th:href="@{'/admin/done/' + ${appointment.appointmentId}}"
+                       class="button button-success">Mark as Done</a>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Replace the booked-services section with this -->
+<div id="booked-services" class="dashboard-section">
+    <h2>Booked Services</h2>
+    
+    <div class="service-tabs">
+        <button class="service-tab active" data-service="all">All Services</button>
+        <button class="service-tab" th:each="service : ${services}" 
+                th:text="${service.name}" 
+                th:attr="data-service=${service.id}"></button>
+    </div>
+    
+    <div class="status-tabs">
+        <button class="status-tab active" data-status="all">All</button>
+        <button class="status-tab" data-status="Pending">Pending</button>
+        <button class="status-tab" data-status="Confirmed">Confirmed</button>
+        <button class="status-tab" data-status="Done">Done</button>
+    </div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Patient Name</th>
+                <th>Service Name</th>
+                <th>Appointment Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="serviceAppointment : ${bookedServices}">
+                <td th:text="${serviceAppointment.id}"></td>
+                <td th:text="${serviceAppointment.patientFirstName} + ' ' + ${serviceAppointment.patientLastName}"></td>
+                <td th:text="${serviceAppointment.serviceName}"></td>
+                <td th:text="${serviceAppointment.appointmentDate}"></td>
+                <td th:text="${serviceAppointment.status}"></td>
+                <td>
+                    <a th:if="${serviceAppointment.status == 'Pending'}"
+                       th:href="@{'/admin/service-appointments/confirm/' + ${serviceAppointment.id}}"
+                       class="button button-primary">Confirm</a>
+                    <a th:if="${serviceAppointment.status == 'Pending' || serviceAppointment.status == 'Confirmed'}"
+                       th:href="@{'/admin/service-appointments/cancel/' + ${serviceAppointment.id}}"
+                       class="button button-cancel">Cancel</a>
+                    <a th:if="${serviceAppointment.status == 'Confirmed'}"
+                       th:href="@{'/admin/service-appointments/done/' + ${serviceAppointment.id}}"
+                       class="button button-success">Mark as Done</a>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+      <div id="doctors" class="dashboard-section" style="display: none">
+        <h2>Doctors</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>First Name</th>
+              <th>Last Name</th>
+              <th>Specialization</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="doctor : ${doctors}">
+              <td th:text="${doctor.doctorId}"></td>
+              <td th:text="${doctor.firstName}"></td>
+              <td th:text="${doctor.lastName}"></td>
+              <td th:text="${doctor.specialization}"></td>
+              <td>
+                <a
+                  th:href="@{'/admin/edit-doctor/' + ${doctor.doctorId}}"
+                  class="button button-edit"
+                  >Edit</a
+                >
+                <a
+                  th:href="@{'/admin/delete-doctor/' + ${doctor.doctorId}}"
+                  class="button button-cancel"
+                  >Delete</a
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="admins" class="dashboard-section" style="display: none">
+        <h2>Admins</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Username</th>
+              <th>Role</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="admin : ${admins}">
+              <td th:text="${admin.id}"></td>
+              <td th:text="${admin.username}"></td>
+              <td th:text="${admin.role}"></td>
+              <td>
+                <a
+                  th:href="@{'/admin/edit-admin/' + ${admin.id}}"
+                  class="button button-edit"
+                  >Edit</a
+                >
+                <a
+                  th:href="@{'/admin/delete-admin/' + ${admin.id}}"
+                  class="button button-cancel"
+                  >Delete</a
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="services" class="dashboard-section" style="display: none">
+        <h2>Manage Services</h2>
+        <form th:action="@{/admin/services/add}" method="post">
+          <div class="form-group">
+            <label>Service Name:</label>
+            <input type="text" name="name" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label>Description:</label>
+            <textarea
+              name="description"
+              class="form-control"
+              required
+            ></textarea>
+          </div>
+          <button type="submit" class="button button-primary">
+            Add Service
+          </button>
+        </form>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Service Name</th>
+              <th>Description</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="service : ${services}">
+              <td th:text="${service.id}"></td>
+              <td th:text="${service.name}"></td>
+              <td th:text="${service.description}"></td>
+              <td>
+                <a
+                  th:href="@{'/admin/services/delete/' + ${service.id}}"
+                  class="button button-cancel"
+                  >Delete</a
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="settings" class="dashboard-section" style="display: none">
+        <h2>Clinic Working Hours</h2>
+        <div id="settingsErrorMessage" class="error-message"></div>
+        <form
+          th:action="@{/admin/settings/save}"
+          method="post"
+          id="clinicSettingsForm"
+          onsubmit="return validateSettings()"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Opening Time</th>
+                <th>Closing Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="setting : ${settings}">
+                <td>
+                  <input type="hidden" name="ids" th:value="${setting.id}" />
+                  <input
+                    type="text"
+                    name="days"
+                    th:value="${setting.dayOfWeek}"
+                    readonly
+                    class="form-control"
+                  />
+                </td>
+                <td class="time-input">
+                  <input
+                    type="time"
+                    name="openingTimes"
+                    th:value="${#temporals.format(setting.openingTime, 'HH:mm')}"
+                    required
+                    class="form-control opening-time"
+                  />
+                </td>
+                <td class="time-input">
+                  <input
+                    type="time"
+                    name="closingTimes"
+                    th:value="${#temporals.format(setting.closingTime, 'HH:mm')}"
+                    required
+                    class="form-control closing-time"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <button type="submit" class="button button-primary">
+            Save Changes
+          </button>
+        </form>
+      </div>
+    </div>
+    <script src="/js/admin-dashboard.js"></script>
+  </body>
+</html>
