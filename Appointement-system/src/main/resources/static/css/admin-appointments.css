@@ -1,0 +1,15 @@
+body {
+    font-family: 'Segoe UI', sans-serif;
+}
+
+.nav-tabs .nav-link {
+    font-weight: 500;
+}
+
+.table th, .table td {
+    vertical-align: middle;
+}
+
+h2, h4 {
+    font-weight: 600;
+}

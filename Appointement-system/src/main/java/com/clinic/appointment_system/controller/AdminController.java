@@ -1,5 +1,6 @@
 package com.clinic.appointment_system.controller;
 
+import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.Service;
 import com.clinic.appointment_system.model.User;
@@ -18,6 +19,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Controller
@@ -194,10 +198,142 @@ public class AdminController {
     }
     
     // =======================
-    // service querying
+    // Appointment querying
     // =======================
     
+ // Add new endpoints for comprehensive filtering
     
+    @GetMapping("/admin/appointments/filter-advanced")
+    public String advancedFilterAppointments(
+            @RequestParam(value = "startDate", required = false) String startDateStr,
+            @RequestParam(value = "endDate", required = false) String endDateStr,
+            @RequestParam(value = "doctorId", required = false) Long doctorId,
+            @RequestParam(value = "status", required = false) String status,
+            Model model) {
+        
+        try {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+            
+            // Default to a month range if no dates provided
+            LocalDateTime startDate;
+            if (startDateStr == null || startDateStr.isEmpty()) {
+                startDate = LocalDateTime.now().minusDays(30);
+            } else {
+                startDate = LocalDate.parse(startDateStr, formatter).atStartOfDay();
+            }
+            
+            LocalDateTime endDate;
+            if (endDateStr == null || endDateStr.isEmpty()) {
+                endDate = LocalDateTime.now().plusDays(30);
+            } else {
+                endDate = LocalDate.parse(endDateStr, formatter).plusDays(1).atStartOfDay().minusSeconds(1);
+            }
+            
+            // Get filtered appointments
+            List<Appointment> filteredAppointments = adminService.getAppointmentsWithFilters(
+                startDate, endDate, doctorId, status);
+            
+            model.addAttribute("filteredAppointments", filteredAppointments);
+            model.addAttribute("startDate", startDateStr);
+            model.addAttribute("endDate", endDateStr);
+            model.addAttribute("selectedDoctorId", doctorId);
+            model.addAttribute("selectedStatus", status);
+            
+        } catch (Exception e) {
+            model.addAttribute("errorMessage", "Error filtering appointments: " + e.getMessage());
+            return "redirect:/admin/dashboard?error=filterError";
+        }
+        
+        // Add doctors for dropdown
+        model.addAttribute("doctors", adminService.getAllDoctors());
+        
+        // Add standard dashboard data
+        model.addAttribute("appointments", adminService.getAllAppointments());
+        model.addAttribute("services", adminService.getAllServices());
+        model.addAttribute("settings", adminService.getAllSettings());
+        
+        return "admin-appointments-filtered";
+    }
+    
+    @GetMapping("/admin/appointments/today")
+    public String todaysAppointments(Model model) {
+        model.addAttribute("appointments", adminService.getTodaysAppointments());
+        model.addAttribute("pageTitle", "Today's Appointments");
+        
+        // Add other necessary data
+        model.addAttribute("doctors", adminService.getAllDoctors());
+        model.addAttribute("services", adminService.getAllServices());
+        
+        return "admin-appointments";
+    }
+    
+    @GetMapping("/admin/appointments/this-week")
+    public String thisWeekAppointments(Model model) {
+        model.addAttribute("appointments", adminService.getCurrentWeekAppointments());
+        model.addAttribute("pageTitle", "This Week's Appointments");
+        
+        // Add other necessary data
+        model.addAttribute("doctors", adminService.getAllDoctors());
+        model.addAttribute("services", adminService.getAllServices());
+        
+        return "admin-appointments";
+    }
+    
+    @GetMapping("/admin/appointments/by-month")
+    public String appointmentsByMonth(
+            @RequestParam(value = "year", required = false) Integer year,
+            @RequestParam(value = "month", required = false) Integer month,
+            Model model) {
+        
+        // Default to current year and month if not specified
+        if (year == null) {
+            year = LocalDateTime.now().getYear();
+        }
+        
+        if (month == null) {
+            month = LocalDateTime.now().getMonthValue();
+        }
+        
+        List<Appointment> appointments = adminService.getAppointmentsByMonth(year, month);
+        
+        model.addAttribute("appointments", appointments);
+        model.addAttribute("pageTitle", "Appointments for " + month + "/" + year);
+        model.addAttribute("selectedYear", year);
+        model.addAttribute("selectedMonth", month);
+        
+        // Add other necessary data
+        model.addAttribute("doctors", adminService.getAllDoctors());
+        model.addAttribute("services", adminService.getAllServices());
+        
+        return "admin-appointments";
+    }
+    
+    @GetMapping("/admin/appointments/by-doctor")
+    public String appointmentsByDoctor(
+            @RequestParam("doctorId") Long doctorId,
+            @RequestParam(value = "date", required = false) String dateStr,
+            Model model) {
+        
+        LocalDateTime date;
+        if (dateStr == null || dateStr.isEmpty()) {
+            date = LocalDateTime.now();
+        } else {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+            date = LocalDate.parse(dateStr, formatter).atStartOfDay();
+        }
+        
+        List<Appointment> appointments = adminService.getDoctorAppointmentsByDate(doctorId, date);
+        
+        model.addAttribute("appointments", appointments);
+        model.addAttribute("selectedDate", dateStr != null ? dateStr : LocalDate.now().toString());
+        model.addAttribute("selectedDoctorId", doctorId);
+        
+        // Find the selected doctor's name
+        model.addAttribute("doctors", adminService.getAllDoctors());
+        model.addAttribute("services", adminService.getAllServices());
+        
+        return "admin-doctor-appointments";
+    }
 
     
 }

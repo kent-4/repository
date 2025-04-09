@@ -14,6 +14,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.server.ResponseStatusException;
 import com.clinic.appointment_system.repository.AppointmentRepository;
 
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -271,6 +272,34 @@ public boolean markAppointmentDone(Long id) {
         return appointmentRepository.findByStatus("Done");
     }
     
+//  new filtering methods for advanced query.
     
+    public List<Appointment> getAppointmentsWithFilters(
+            LocalDateTime startDate, 
+            LocalDateTime endDate, 
+            Long doctorId, 
+            String status) {
+        return appointmentService.findAppointmentsWithFilters(startDate, endDate, doctorId, status);
+    }
+    
+    public List<Appointment> getUpcomingAppointments(int days) {
+        return appointmentService.getUpcomingAppointments(days);
+    }
+    
+    public List<Appointment> getAppointmentsByMonth(int year, int month) {
+        return appointmentService.getAppointmentsByMonth(year, month);
+    }
+    
+    public List<Appointment> getTodaysAppointments() {
+        return appointmentService.getTodaysAppointments();
+    }
+    
+    public List<Appointment> getCurrentWeekAppointments() {
+        return appointmentService.getCurrentWeekAppointments();
+    }
+    
+    public List<Appointment> getDoctorAppointmentsByDate(Long doctorId, LocalDateTime date) {
+        return appointmentService.getDoctorAppointmentsByDate(doctorId, date);
+    }
     
 }

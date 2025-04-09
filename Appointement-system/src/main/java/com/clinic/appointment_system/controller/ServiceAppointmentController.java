@@ -46,6 +46,8 @@ public class ServiceAppointmentController {
         serviceAppointmentService.deleteServiceAppointment(id);
         return ResponseEntity.noContent().build();
     }
+    
+    
 
     // New method to render the admin dashboard
     @GetMapping("/admin/dashboard")

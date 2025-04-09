@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Admin - Filtered Appointments</title>
+    <link rel="stylesheet" th:href="@{/css/admin-dashboard.css}" />
+</head>
+<body>
+    <!-- Include your navigation and header -->
+
+    <div class="container">
+        <h2>Filtered Appointments</h2>
+        
+        <!-- Advanced Filter Form -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h4>Advanced Filtering</h4>
+            </div>
+            <div class="card-body">
+                <form action="/admin/appointments/filter-advanced" method="get">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="startDate">Start Date:</label>
+                                <input type="date" id="startDate" name="startDate" class="form-control" th:value="${startDate}">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="endDate">End Date:</label>
+                                <input type="date" id="endDate" name="endDate" class="form-control" th:value="${endDate}">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="doctorId">Doctor:</label>
+                                <select id="doctorId" name="doctorId" class="form-control">
+                                    <option value="">All Doctors</option>
+                                    <option th:each="doctor : ${doctors}" 
+                                            th:value="${doctorId}" 
+                                            th:text="${doctor.firstName + ' ' + doctor.lastName}"
+                                            th:selected="${doctorId == selectedDoctorId}"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="status">Status:</label>
+                                <select id="status" name="status" class="form-control">
+                                    <option value="">All Statuses</option>
+                                    <option value="Pending" th:selected="${selectedStatus == 'Pending'}">Pending</option>
+                                    <option value="Confirmed" th:selected="${selectedStatus == 'Confirmed'}">Confirmed</option>
+                                    <option value="Done" th:selected="${selectedStatus == 'Done'}">Done</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-center mt-3">
+                        <button type="submit" class="btn btn-primary">Apply Filters</button>
+                        <a href="/admin/dashboard" class="btn btn-secondary">Back to Dashboard</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Quick Filter Buttons -->
+        <div class="mb-4">
+            <a href="/admin/appointments/today" class="btn btn-outline-primary mr-2">Today's Appointments</a>
+            <a href="/admin/appointments/this-week" class="btn btn-outline-primary mr-2">This Week</a>
+            <a href="/admin/appointments/by-month" class="btn btn-outline-primary">This Month</a>
+        </div>
+        
+        <!-- Results Table -->
+        <div class="card">
+            <div class="card-header">
+                <h4>Filtered Results</h4>
+            </div>
+            <div class="card-body">
+                <div th:if="${filteredAppointments.isEmpty()}">
+                    <p class="text-center">No appointments found matching your criteria.</p>
+                </div>
+                
+                <div th:if="${!filteredAppointments.isEmpty()}">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Patient</th>
+                                <th>Doctor</th>
+                                <th>Date & Time</th>
+                                <th>Status</th>
+                                <th>Booked At</th>
+                                <th>Confirmed At</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="appointment : ${filteredAppointments}">
+                                <td th:text="${appointment.appointmentId}"></td>
+                                <td th:text="${appointment.patient.firstName + ' ' + appointment.patient.lastName}"></td>
+                                <td th:text="${appointment.doctor.firstName + ' ' + appointment.doctor.lastName}"></td>
+                                <td th:text="${#temporals.format(appointment.appointmentDate, 'yyyy-MM-dd HH:mm')}"></td>
+                                <td>
+                                    <span th:class="${appointment.status == 'Pending' ? 'badge badge-warning' : 
+                                                      appointment.status == 'Confirmed' ? 'badge badge-success' : 
+                                                      'badge badge-secondary'}" 
+                                          th:text="${appointment.status}"></span>
+                                </td>
+                                <td th:text="${appointment.createdAt != null ? #temporals.format(appointment.createdAt, 'yyyy-MM-dd HH:mm') : '-'}"></td>
+                                <td th:text="${appointment.confirmedAt != null ? #temporals.format(appointment.confirmedAt, 'yyyy-MM-dd HH:mm') : '-'}"></td>
+                                <td>
+                                    <div class="btn-group">
+                                        <a th:if="${appointment.status == 'Pending'}" 
+                                           th:href="@{/admin/confirm/{id}(id=${appointment.appointmentId})}" 
+                                           class="btn btn-sm btn-success">Confirm</a>
+                                        <a th:if="${appointment.status == 'Confirmed'}" 
+                                           th:href="@{/admin/done/{id}(id=${appointment.appointmentId})}" 
+                                           class="btn btn-sm btn-primary">Mark Done</a>
+                                        <a th:href="@{/admin/cancel/{id}(id=${appointment.appointmentId})}" 
+                                           class="btn btn-sm btn-danger">Cancel</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/admin-dashboard.js"></script>
+</body>
+</html>

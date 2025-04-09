@@ -32,14 +32,25 @@ public class ServiceAppointmentService {
         return serviceAppointmentRepository.findServiceAppointmentsByStatus("Done");
     }
     
+    public List<ServiceAppointmentDTO> getAppointmentsByServiceId(Long serviceId) {
+        return serviceAppointmentRepository.findAppointmentsByServiceId(serviceId);
+    }
+    
+    public List<ServiceAppointmentDTO> getAppointmentsByServiceIdAndStatus(Long serviceId, String status) {
+        if (serviceId != null && status != null) {
+            return serviceAppointmentRepository.findServiceAppointmentsByServiceIdAndStatus(serviceId, status);
+        } else if (serviceId != null) {
+            return serviceAppointmentRepository.findAppointmentsByServiceId(serviceId);
+        } else if (status != null) {
+            return serviceAppointmentRepository.findServiceAppointmentsByStatus(status);
+        } else {
+            return serviceAppointmentRepository.findAllServiceAppointments();
+        }
+    }
     
 
     public ServiceAppointment createServiceAppointment(ServiceAppointment serviceAppointment) {
         ServiceAppointment createdAppointment = serviceAppointmentRepository.save(serviceAppointment);
-        String appointmentDetails = "Appointment ID: " + createdAppointment.getId() + 
-                                    ", Patient: " + createdAppointment.getPatient().getFirstName() + " " + createdAppointment.getPatient().getLastName() +
-                                    ", Date: " + createdAppointment.getAppointmentDate();
-        emailService.sendEmail(createdAppointment.getPatient().getEmail(), "Appointment Confirmation", appointmentDetails);
         return createdAppointment;
     }
 
