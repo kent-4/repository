@@ -51,6 +51,7 @@ public class SecurityConfig {
                     "/setup/**",
                     "/setup",
                     "/login",
+                    "/api/patients",
                     "/error"
                 ).permitAll()
                 .requestMatchers("/admin/dashboard").hasAuthority("ROLE_ADMIN")

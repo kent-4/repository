@@ -51,6 +51,7 @@ public class PatientController {
         return "book-appointment";
     }
 
+ // In the general consultation booking method
     @PostMapping("/book-appointment")
     public String bookAppointment(
             @ModelAttribute Patient patient,
@@ -64,10 +65,30 @@ public class PatientController {
             model.addAttribute("error", "Please select a valid appointment date and time.");
             return "book-appointment";
         }
+        
+     // Check for past dates
+        if (startTimestamp.isBefore(LocalDateTime.now())) {
+            model.addAttribute("error", "You cannot book an appointment in the past.");
+            return "book-appointment";
+        }
 
+        // Check if doctor is on day off
+        DoctorAvailability availability = doctorService.getDoctorAvailability(doctorId).stream()
+                .filter(slot -> slot.getStartTimestamp().equals(startTimestamp) && 
+                              slot.getEndTimestamp().equals(endTimestamp))
+                .findFirst()
+                .orElse(null);
+
+        if (availability != null && availability.isOffDay()) {
+            model.addAttribute("error", "The doctor is not available on this date (day off).");
+            return "book-appointment";
+        }
+
+        // This will either create new patient or return existing one
         Patient savedPatient = patientService.savePatient(patient);
         Doctor doctor = doctorService.getDoctorById(doctorId);
 
+        // Rest of the method remains the same...
         DoctorAvailability selectedAvailability = doctorService.getDoctorAvailability(doctorId).stream()
                 .filter(slot -> slot.getStartTimestamp().equals(startTimestamp) && slot.getEndTimestamp().equals(endTimestamp))
                 .findFirst()
@@ -82,7 +103,7 @@ public class PatientController {
         appointment.setDoctor(doctor);
         appointment.setAvailability(selectedAvailability);
         appointment.setAppointmentDate(startTimestamp);
-        appointment.setPatient(savedPatient);
+        appointment.setPatient(savedPatient); // This will use existing patient if email exists
         appointment.setReason(reason);
         appointment.setStatus("Pending");
 
@@ -99,9 +120,11 @@ public class PatientController {
     @GetMapping("/get-available-slots/{doctorId}")
     @ResponseBody
     public List<DoctorAvailability> getAvailableSlots(@PathVariable Long doctorId) {
-        return doctorService.getDoctorAvailability(doctorId);
+        LocalDateTime now = LocalDateTime.now();
+        return doctorService.getDoctorAvailability(doctorId).stream()
+                .filter(slot -> slot.getStartTimestamp().isAfter(now)) // Filter out past dates
+                .collect(Collectors.toList());
     }
-
     // =======================
     // Service Booking (New)
     // =======================
@@ -113,6 +136,7 @@ public class PatientController {
         return "book-service";
     }
 
+ // In the service booking method
     @PostMapping("/book-service")
     public String bookService(
             @ModelAttribute ServiceAppointment serviceAppointment,
@@ -123,27 +147,28 @@ public class PatientController {
             @RequestParam("selectedServices") List<Long> selectedServiceIds,
             @RequestParam("appointmentDate") LocalDateTime appointmentDate) {
 
-        // Save patient details
+        // Create patient object
         Patient patient = new Patient();
         patient.setFirstName(firstName);
         patient.setLastName(lastName);
         patient.setPhoneNumber(phoneNumber);
         patient.setEmail(email);
+
+        // This will either create new patient or return existing one
         Patient savedPatient = patientService.savePatient(patient);
 
-        // Get selected services
+        // Rest of the method remains the same...
         List<Service> selectedServices = serviceService.getAllServices()
                 .stream()
                 .filter(service -> selectedServiceIds.contains(service.getId()))
                 .toList();
 
-        // Save appointment using the existing method
-        serviceAppointment.setPatient(savedPatient);
+        serviceAppointment.setPatient(savedPatient); // This will use existing patient if email exists
         serviceAppointment.setServices(selectedServices);
         serviceAppointment.setAppointmentDate(appointmentDate);
         serviceAppointment.setStatus("Pending");
 
-        serviceAppointmentService.createServiceAppointment(serviceAppointment); // Updated to use createServiceAppointment
+        serviceAppointmentService.createServiceAppointment(serviceAppointment);
 
         // Send confirmation email
         String serviceNames = selectedServices.stream()
@@ -161,5 +186,11 @@ public class PatientController {
         emailService.sendEmail(savedPatient.getEmail(), subject, text);
 
         return "booking-confirmation";
+    }
+    
+    @GetMapping("/api/patients")
+    @ResponseBody
+    public Patient getPatientByEmail(@RequestParam String email) {
+        return patientService.getPatientByEmail(email);
     }
 }

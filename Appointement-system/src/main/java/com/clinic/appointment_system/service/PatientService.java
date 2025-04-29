@@ -12,8 +12,25 @@ public class PatientService {
     private PatientRepository patientRepository;
 
     public Patient savePatient(Patient patient) {
+        // Check if patient with this email already exists
+        Patient existingPatient = patientRepository.findByEmail(patient.getEmail());
+        
+        if (existingPatient != null) {
+            // Return existing patient without updating (or update if needed)
+            
+            
+            // Alternatively, if you want to update existing patient details:
+            
+            existingPatient.setFirstName(patient.getFirstName());
+            existingPatient.setLastName(patient.getLastName());
+            existingPatient.setPhoneNumber(patient.getPhoneNumber());
+            return patientRepository.save(existingPatient);
+            
+        }
         return patientRepository.save(patient);
     }
 
-    // Add other patient-related methods as needed
+    public Patient getPatientByEmail(String email) {
+        return patientRepository.findByEmail(email);
+    }
 }

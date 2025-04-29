@@ -13,6 +13,14 @@ public class Service {
 
     private String name;
     private String description;
+    private Double priceserviceFee;
+    
+	public Double getPriceserviceFee() {
+		return priceserviceFee;
+	}
+	public void setPriceserviceFee(Double priceserviceFee) {
+		this.priceserviceFee = priceserviceFee;
+	}
 	public Long getId() {
 		return id;
 	}

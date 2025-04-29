@@ -22,6 +22,16 @@ public class Doctor {
 
     @OneToMany(mappedBy = "doctor", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DoctorAvailability> availability;
+    
+    private Double consultationFee;
+
+	public Double getConsultationFee() {
+		return consultationFee;
+	}
+
+	public void setConsultationFee(Double consultationFee) {
+		this.consultationFee = consultationFee;
+	}
 
 	public Long getDoctorId() {
 		return doctorId;
