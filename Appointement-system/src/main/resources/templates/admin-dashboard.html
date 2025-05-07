@@ -1,341 +1,627 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-  <head>
+<head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Admin Dashboard</title>
-    <link rel="stylesheet" th:href="@{/css/admin-dashboard.css}" />
-  </head>
-  <body>
-    <div class="container">
-      <h1>Admin Dashboard</h1>
+    <title>Admin Dashboard - Clinic System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    </head>
+<body class="bg-light">
 
-      <div id="error-message" class="error-message">
-        <p th:if="${errorMessage}" th:text="${errorMessage}"></p>
-      </div>
-
-      <div class="navbar">
-        <a
-          href="#appointments"
-          class="nav-link active"
-          data-section="appointments"
-          >Appointments</a
-        >
-        <a
-          href="#booked-services"
-          class="nav-link"
-          data-section="booked-services"
-          >Booked Services</a
-        >
-        <a href="#doctors" class="nav-link" data-section="doctors">Doctors</a>
-        <a href="#admins" class="nav-link" data-section="admins">Admins</a>
-        <a href="#services" class="nav-link" data-section="services"
-          >Services</a
-        >
-        <a href="#settings" class="nav-link" data-section="settings"
-          >Settings</a
-        >
-        <a th:href="@{/admin/add-doctor}" class="nav-link">Add Doctor</a>
-        <a th:href="@{/admin/add-admin}" class="nav-link">Add Admin</a>
-        <form
-          th:action="@{/logout}"
-          method="post"
-          style="display: inline"
-          class="logout"
-        >
-          <button type="submit" class="button button-cancel">Logout</button>
-        </form>
-      </div>
-
-      <div id="appointments" class="dashboard-section">
-    <h2>Appointments</h2>
-    <div class="status-tabs">
-        <button class="status-tab active" data-status="all">All</button>
-        <button class="status-tab" data-status="Pending">Pending</button>
-        <button class="status-tab" data-status="Confirmed">Confirmed</button>
-        <button class="status-tab" data-status="Cancelled">Cancelled</button>
-        <button class="status-tab" data-status="Done">Done</button>
-        <a href="/admin/appointments/filter-advanced" class="btn btn-info advanced-filter-btn">
-            Advanced Filtering
-        </a>
-    </div>
-    <form th:action="@{/admin/dashboard}" method="get">
-        <div class="form-group">
-            <label for="search">Search:</label>
-            <input type="text" id="search" name="search" class="form-control" />
-            <button type="submit" class="button button-primary">Search</button>
+    <div class="container mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+            <h1 class="h2">Admin Dashboard</h1>
+            <div>
+                 <form th:action="@{/logout}" method="post" class="d-inline">
+                      <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
+                      <button type="submit" class="btn btn-danger btn-sm">Logout</button>
+                 </form>
+            </div>
         </div>
-    </form>
-    <table>
-        <thead>
+
+        <div id="message-area" class="mb-3">
+             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                <span th:text="${errorMessage}">Error message</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            </div>
+
+        <ul class="nav nav-tabs mb-4" id="adminTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab" aria-controls="overview" aria-selected="true">Overview</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="appointments-tab" data-bs-toggle="tab" data-bs-target="#appointments" type="button" role="tab" aria-controls="appointments" aria-selected="false">Appointments</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="booked-services-tab" data-bs-toggle="tab" data-bs-target="#booked-services" type="button" role="tab" aria-controls="booked-services" aria-selected="false">Booked Services</button>
+            </li>
+             <li class="nav-item" role="presentation">
+                <button class="nav-link" id="doctors-tab" data-bs-toggle="tab" data-bs-target="#doctors" type="button" role="tab" aria-controls="doctors" aria-selected="false">Doctors</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="admins-tab" data-bs-toggle="tab" data-bs-target="#admins" type="button" role="tab" aria-controls="admins" aria-selected="false">Admins</button>
+            </li>
+             <li class="nav-item" role="presentation">
+                <button class="nav-link" id="services-tab" data-bs-toggle="tab" data-bs-target="#services" type="button" role="tab" aria-controls="services" aria-selected="false">Services</button>
+            </li>
+             <li class="nav-item" role="presentation">
+                <button class="nav-link" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings" type="button" role="tab" aria-controls="settings" aria-selected="false">Settings</button>
+            </li>
+            <li class="nav-item ms-auto"> <a th:href="@{/admin/add-doctor}" class="btn btn-sm btn-outline-primary me-2">Add Doctor</a>
+                 <a th:href="@{/admin/add-admin}" class="btn btn-sm btn-outline-secondary">Add Admin</a>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="adminTabContent">
+            <div class="tab-pane fade show active" id="overview" role="tabpanel" aria-labelledby="overview-tab">
+                <div class="card">
+                    <div class="card-header">Overview & Analytics</div>
+                    <div class="card-body">
+                        <div class="row g-3 mb-4">
+     <div class="col-md-6 col-lg-3">
+         <div class="card bg-light">
+             <div class="card-body text-center">
+                 <h5 class="card-title">Pending Appointments</h5>
+                 <p class="card-text fs-3 fw-bold" id="pending-count">[...]</p>
+             </div>
+         </div>
+     </div>
+      <div class="col-md-6 col-lg-3">
+          <div class="card bg-light">
+               <div class="card-body text-center">
+                   <h5 class="card-title">Completion Rate</h5>
+                   <p class="card-text fs-3 fw-bold" id="completion-rate-value">N/A</p> </div>
+           </div>
+      </div>
+ </div>
+
+ <div class="row g-3">
+      <div class="col-lg-6">
+          <div class="card bg-light">
+              <div class="card-body">
+                    <h5 class="card-title mb-3">Appointment Status</h5>
+                    <canvas id="appointmentStatusChart"></canvas>
+              </div>
+          </div>
+      </div>
+       <div class="col-lg-6">
+          <div class="card bg-light">
+              <div class="card-body">
+                    <h5 class="card-title mb-3">Appointments Per Day (Week)</h5>
+                    <canvas id="appointmentsPerDayChart"></canvas>
+              </div>
+          </div>
+      </div>
+      <div class="col-lg-6">
+          <div class="card bg-light mt-3"> <div class="card-body">
+                    <h5 class="card-title mb-3">Doctor Workload</h5>
+                    <canvas id="doctorWorkloadChart"></canvas>
+              </div>
+          </div>
+      </div>
+       <div class="col-lg-6">
+          <div class="card bg-light mt-3"> <div class="card-body">
+                    <h5 class="card-title mb-3">Service Popularity</h5>
+                    <canvas id="servicePopularityChart"></canvas>
+              </div>
+          </div>
+      </div>
+      </div>
+                        <div class="row g-3 mb-4">
+                             <div class="col-md-6 col-lg-3">
+                                 <div class="card bg-light">
+                                     <div class="card-body text-center">
+                                         <h5 class="card-title">Pending Appointments</h5>
+                                         <p class="card-text fs-3 fw-bold" id="pending-count">[...]</p>
+                                     </div>
+                                 </div>
+                             </div>
+                              </div>
+                         <div class="row g-3">
+                              <div class="col-lg-6">
+                                  <div class="card bg-light">
+                                      <div class="card-body">
+                                            <h5 class="card-title mb-3">Appointment Status</h5>
+                                            <canvas id="appointmentStatusChart"></canvas>
+                                      </div>
+                                  </div>
+                              </div>
+                               <div class="col-lg-6">
+                                  <div class="card bg-light">
+                                      <div class="card-body">
+                                            <h5 class="card-title mb-3">Appointments Per Day</h5>
+                                            <canvas id="appointmentsPerDayChart"></canvas>
+                                      </div>
+                                  </div>
+                              </div>
+                              </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="appointments" role="tabpanel" aria-labelledby="appointments-tab">
+                 <div class="card">
+                    <div class="card-header">Appointments Management</div>
+                    <div class="accordion mb-4" id="appointmentFilterAccordion">
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="headingOne">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="false" aria-controls="collapseOne">
+                <i class="bi bi-filter me-2"></i> Filter Appointments </button>
+        </h2>
+        <div id="collapseOne" class="accordion-collapse collapse" aria-labelledby="headingOne" data-bs-parent="#appointmentFilterAccordion">
+        <div class="d-flex flex-wrap align-items-center mb-3">
+    <span class="me-2 text-muted small fw-bold">Quick Filters:</span>
+    <ul class="nav nav-pills nav-pills-sm d-inline-flex flex-wrap" id="appointment-quick-filters">
+    <li class="nav-item">
+        <button class="nav-link active" data-filter-type="all">All</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-filter-type="period" data-value="today">Today</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-filter-type="period" data-value="week">This Week</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-filter-type="status" data-value="Pending">Pending</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-filter-type="status" data-value="Confirmed">Confirmed</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-filter-type="status" data-value="Done">Done</button>
+    </li>
+     <li class="nav-item">
+        <button class="nav-link" data-filter-type="status" data-value="Cancelled">Cancelled</button>
+    </li>
+     <li class="nav-item">
+        <button class="nav-link" data-filter-type="status" data-value="Rejected">Rejected</button> </li>
+     <li class="nav-item"> <button class="nav-link" data-filter-type="status" data-value="Missed">Missed</button>
+    </li>
+     <li class="nav-item"> <button class="nav-link" data-filter-type="status" data-value="No Show">No Show</button>
+    </li>
+</ul>
+</div>
+            <div class="accordion-body bg-light border-top">
+                <form id="appointment-filter-form"> <div class="row g-3 align-items-end">
+                        <div class="col-md-3">
+                            <label for="filter-start-date" class="form-label form-label-sm">Start Date:</label>
+                            <input type="date" id="filter-start-date" name="startDate" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="filter-end-date" class="form-label form-label-sm">End Date:</label>
+                            <input type="date" id="filter-end-date" name="endDate" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="filter-doctor" class="form-label form-label-sm">Doctor:</label>
+                            <select id="filter-doctor" name="doctorId" class="form-select form-select-sm">
+                                <option value="">All Doctors</option>
+                                <option th:each="doc : ${doctors}"
+                                        th:value="${doc.doctorId}"
+                                        th:text="${doc.firstName + ' ' + doc.lastName}"></option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                        <label for="filter-status" class="form-label form-label-sm">Status:</label>
+                        <select id="filter-status" name="status" class="form-select form-select-sm">
+                            <option value="">All Statuses</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="Done">Done</option>
+                            <option value="Cancelled">Cancelled</option>
+                            <option value="Rejected">Rejected</option> <option value="Missed">Missed</option>   <option value="No Show">No Show</option> </select>
+                    </div>
+                        <div class="col-12 text-end mt-3">
+                            <button type="button" id="reset-filters-btn" class="btn btn-sm btn-outline-secondary me-2">Reset</button>
+                            <button type="submit" class="btn btn-sm btn-primary">Apply Filters</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="table-responsive">
+    <table class="table table-striped table-hover table-bordered table-sm align-middle">
+        <thead class="table-light">
             <tr>
                 <th>ID</th>
-                <th>Patient Name</th>
-                <th>Doctor Name</th>
-                <th>Appointment Date</th>
+                <th>Patient</th>
+                <th>Doctor</th>
+                <th>Date & Time</th>
                 <th>Status</th>
                 <th>Booked At</th>
-                <th>Confirmed At</th>
-                <th>Completed At</th>
                 <th>Actions</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="appointments-table-body">
             <tr th:each="appointment : ${appointments}">
                 <td th:text="${appointment.appointmentId}"></td>
-                <td th:text="${appointment.patient.firstName} + ' ' + ${appointment.patient.lastName}"></td>
-                <td th:text="${appointment.doctor.firstName} + ' ' + ${appointment.doctor.lastName}"></td>
-                <td th:text="${#temporals.format(appointment.appointmentDate, 'EEEE, dd MMMM yyyy HH:mm')}"></td>
+                <td th:text="${appointment.patientName}"></td>
+                <td th:text="${appointment.doctorName}"></td>
+                <td th:text="${#temporals.format(appointment.appointmentDate, 'MMM dd, yyyy HH:mm')}"></td>
                 <td>
-                    <span th:class="'status-badge status-' + ${#strings.toLowerCase(appointment.status)}" th:text="${appointment.status}"></span>
-               </td>
-                <td th:text="${appointment.createdAt != null ? #temporals.format(appointment.createdAt, 'EEEE, dd MMMM yyyy HH:mm') : '-'}"></td>
-            <td th:text="${appointment.confirmedAt != null ? #temporals.format(appointment.confirmedAt, 'EEEE, dd MMMM yyyy HH:mm') : '-'}"></td>
-            <td th:text="${appointment.completedAt != null ? #temporals.format(appointment.completedAt, 'EEEE, dd MMMM yyyy HH:mm') : '-'}"></td>
+                    <span th:switch="${appointment.status}" class="badge rounded-pill"
+                          th:classappend="${appointment.status == 'Pending' ? 'bg-warning text-dark' :
+                                           appointment.status == 'Confirmed' ? 'bg-primary' :
+                                           appointment.status == 'Done' ? 'bg-success' :
+                                           appointment.status == 'Cancelled' ? 'bg-danger' : 'bg-secondary'}"
+                          th:text="${appointment.status}">
+                    </span>
+                </td>
+                <td th:text="${appointment.createdAt != null ? #temporals.format(appointment.createdAt, 'MMM dd, yyyy HH:mm') : '-'}"></td>
                 <td>
-                    <a th:if="${appointment.status == 'Pending'}"
-                       th:href="@{'/admin/confirm/' + ${appointment.appointmentId}}"
-                       class="button button-primary">Confirm</a>
-                    <a th:if="${appointment.status == 'Pending' || appointment.status == 'Confirmed'}"
-                       th:href="@{'/admin/cancel/' + ${appointment.appointmentId}}"
-                       class="button button-cancel">Cancel</a>
-                    <a th:if="${appointment.status == 'Confirmed'}"
-                       th:href="@{'/admin/done/' + ${appointment.appointmentId}}"
-                       class="button button-success">Mark as Done</a>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Appointment Actions">
+                        <a th:if="${appointment.status == 'Pending'}"
+                           th:href="@{'/admin/confirm/' + ${appointment.appointmentId}}"
+                           class="btn btn-outline-success btn-sm me-2" title="Confirm">
+                           <i class="bi bi-check-lg"></i>Confirm </a>
+                        <a th:if="${appointment.status == 'Confirmed'}"
+                           th:href="@{'/admin/done/' + ${appointment.appointmentId}}"
+                           class="btn btn-outline-primary btn-sm me-2" title="Mark Done">
+                           <i class="bi bi-check-circle-fill"></i>Mark Done </a>
+                         <a th:if="${appointment.status == 'Pending' || appointment.status == 'Confirmed'}"
+                           th:href="@{'/admin/cancel/' + ${appointment.appointmentId}}"
+                           class="btn btn-outline-danger btn-sm me-2" title="Cancel">
+                           <i class="bi bi-x-lg"></i>Cancel </a>
+                        </div>
                 </td>
             </tr>
+             <tr th:if="${#lists.isEmpty(appointments)}">
+                  <td colspan="7" class="text-center text-muted">No appointments found.</td>
+             </tr>
         </tbody>
     </table>
-</div>
+     </div>
+                </div>
+            </div>
 
-<div id="booked-services" class="dashboard-section">
-    <h2>Booked Services</h2>
-    
-    <div class="service-tabs">
-        <button class="service-tab active" data-service="all">All Services</button>
-        <button class="service-tab" th:each="service : ${services}" 
-                th:text="${service.name}" 
-                th:attr="data-service=${service.id}"></button>
+            <div class="tab-pane fade" id="booked-services" role="tabpanel" aria-labelledby="booked-services-tab">
+                 <div class="card">
+                    <div class="card-header">Booked Services Management</div>
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-3">
+    <div>
+        <span class="me-2 fw-bold small text-muted">Filter by Service:</span>
+        <ul class="nav nav-pills nav-pills-sm d-inline-flex" id="service-filter-pills">
+            <li class="nav-item">
+                <button class="nav-link active btn-sm" data-service-id="">All</button> </li>
+            <li class="nav-item" th:each="service : ${services}">
+                <button class="nav-link btn-sm" th:data-service-id="${service.id}" th:text="${service.name}"></button>
+            </li>
+        </ul>
     </div>
-    
-    <div class="status-tabs">
-        <button class="status-tab active" data-status="all">All</button>
-        <button class="status-tab" data-status="Pending">Pending</button>
-        <button class="status-tab" data-status="Confirmed">Confirmed</button>
-        <button class="status-tab" data-status="Done">Done</button>
+
+    <div>
+         <span class="me-2 fw-bold small text-muted">Filter by Status:</span>
+         <ul class="nav nav-pills nav-pills-sm d-inline-flex" id="service-status-filter-pills">
+        <li class="nav-item">
+            <button class="nav-link active btn-sm" data-status="">All</button> </li>
+         <li class="nav-item">
+            <button class="nav-link btn-sm" data-status="Pending">Pending</button>
+        </li>
+         <li class="nav-item">
+            <button class="nav-link btn-sm" data-status="Confirmed">Confirmed</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link btn-sm" data-status="Done">Done</button>
+        </li>
+          <li class="nav-item">
+            <button class="nav-link btn-sm" data-status="Cancelled">Cancelled</button>
+        </li>
+         <li class="nav-item">
+             <button class="nav-link btn-sm" data-status="Rejected">Rejected</button> </li>
+         <li class="nav-item"> <button class="nav-link btn-sm" data-status="Missed">Missed</button>
+        </li>
+          <li class="nav-item"> <button class="nav-link btn-sm" data-status="No Show">No Show</button>
+         </li>
+    </ul>
     </div>
-    
-    <div class="sort-controls">
-        <span>Sort by date: </span>
-        <button class="sort-button" data-sort="newest">Newest to Oldest</button>
-        <button class="sort-button" data-sort="oldest">Oldest to Newest</button>
+
+     <div>
+        <span class="me-2 fw-bold small text-muted">Sort by Date:</span>
+        <div class="btn-group btn-group-sm" role="group" id="service-sort-group">
+            <button type="button" class="btn btn-outline-secondary active" data-sort="newest">Newest First</button>
+            <button type="button" class="btn btn-outline-secondary" data-sort="oldest">Oldest First</button>
+        </div>
     </div>
-    
-    <table>
-        <thead class="table-dark">
+</div>
+<div class="table-responsive">
+    <table class="table table-striped table-hover table-bordered table-sm align-middle">
+        <thead class="table-light">
             <tr>
                 <th>ID</th>
                 <th>Patient Name</th>
-                <th>Service Name</th>
+                <th>Service(s)</th>
                 <th>Appointment Date</th>
                 <th>Status</th>
                 <th>Actions</th>
             </tr>
         </thead>
-        <tbody>
-            <tr th:each="serviceAppointment : ${bookedServices}">
-                <td th:text="${serviceAppointment.id}"></td>
-                <td th:text="${serviceAppointment.patientFirstName} + ' ' + ${serviceAppointment.patientLastName}"></td>
-                <td th:text="${serviceAppointment.serviceName}"></td>
-                <td th:text="${serviceAppointment.appointmentDate}" class="appointment-date"></td>
-                 <td>
-                    <span th:class="'status-badge status-' + ${#strings.toLowerCase(serviceAppointment.status)}" th:text="${serviceAppointment.status}"></span>
-               </td>
+        <tbody id="booked-services-table-body">
+            <tr th:each="sa : ${bookedServices}"> <td th:text="${sa.id}"></td>
+                <td th:text="${sa.patientFirstName + ' ' + sa.patientLastName}"></td>
+                <td th:text="${sa.serviceName}"></td> <td th:text="${#temporals.format(sa.appointmentDate, 'MMM dd, HH:mm')}"></td>
                 <td>
-                    <a th:if="${serviceAppointment.status == 'Pending'}"
-                       th:href="@{'/admin/service-appointments/confirm/' + ${serviceAppointment.id}}"
-                       class="button button-primary">Confirm</a>
-                    <a th:if="${serviceAppointment.status == 'Pending' || serviceAppointment.status == 'Confirmed'}"
-                       th:href="@{'/admin/service-appointments/cancel/' + ${serviceAppointment.id}}"
-                       class="button button-cancel">Cancel</a>
-                    <a th:if="${serviceAppointment.status == 'Confirmed'}"
-                       th:href="@{'/admin/service-appointments/done/' + ${serviceAppointment.id}}"
-                       class="button button-success">Mark as Done</a>
+                     <span th:switch="${sa.status}" class="badge rounded-pill"
+                          th:classappend="${sa.status == 'Pending' ? 'bg-warning text-dark' :
+                                           sa.status == 'Confirmed' ? 'bg-primary' :
+                                           sa.status == 'Done' ? 'bg-success' :
+                                           sa.status == 'Cancelled' ? 'bg-danger' : 'bg-secondary'}"
+                          th:text="${sa.status}">
+                    </span>
+                </td>
+                <td>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Service Appointment Actions">
+                         <a th:if="${sa.status == 'Pending'}"
+                           th:href="@{'/admin/service-appointments/confirm/' + ${sa.id}}"
+                           class="btn btn-outline-success btn-sm me-2" title="Confirm">
+                           <i class="bi bi-check-lg"></i>Confirm
+                        </a>
+                        <a th:if="${sa.status == 'Confirmed'}"
+                            th:href="@{'/admin/service-appointments/done/' + ${sa.id}}"
+                            class="btn btn-outline-primary btn-sm me-2" title="Mark Done">
+                           <i class="bi bi-check-circle-fill"></i>Mark Done
+                        </a>
+                        <a th:if="${sa.status == 'Pending' || sa.status == 'Confirmed'}"
+                           th:href="@{'/admin/service-appointments/cancel/' + ${sa.id}}"
+                           class="btn btn-outline-danger btn-sm me-2" title="Cancel">
+                            <i class="bi bi-x-lg"></i>Cancel
+                        </a>
+                    </div>
                 </td>
             </tr>
+             <tr th:if="${#lists.isEmpty(bookedServices)}">
+                  <td colspan="6" class="text-center text-muted">No booked services found.</td>
+             </tr>
+        </tbody>
+    </table>
+    </div>
+                         </div>
+                </div>
+            </div>
+
+             <div class="tab-pane fade" id="doctors" role="tabpanel" aria-labelledby="doctors-tab">
+                  <div class="card">
+                    <div class="card-header">Doctors Management</div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+    <table class="table table-striped table-hover table-bordered table-sm align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>ID</th>
+                <th>First Name</th>
+                <th>Last Name</th>
+                <th>Specialization</th>
+                <th>Email</th> <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="doctor : ${doctors}">
+                <td th:text="${doctor.doctorId}"></td>
+                <td th:text="${doctor.firstName}"></td>
+                <td th:text="${doctor.lastName}"></td>
+                <td th:text="${doctor.specialization}"></td>
+                <td th:text="${doctor.email}"></td>
+                <td>
+                    <div class="btn-group btn-group-sm">
+                        <a th:href="@{'/admin/edit-doctor/' + ${doctor.doctorId}}"
+                           class="btn btn-outline-primary" title="Edit">
+                           <i class="bi bi-pencil-square"></i> Edit
+                        </a>
+                        <a th:href="@{'/admin/delete-doctor/' + ${doctor.doctorId}}"
+                           class="btn btn-outline-danger btn-sm me-2" title="Delete"
+                           onclick="return confirm('Are you sure you want to delete this doctor?');">
+                           <i class="bi bi-trash"></i> Delete
+                        </a>
+                    </div>
+                </td>
+            </tr>
+             <tr th:if="${#lists.isEmpty(doctors)}">
+                  <td colspan="6" class="text-center text-muted">No doctors found. <a th:href="@{/admin/add-doctor}">Add one?</a></td>
+             </tr>
         </tbody>
     </table>
 </div>
+<div class="mt-3">
+     <a th:href="@{/admin/add-doctor}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add New Doctor</a>
+</div>
+                         </div>
+                </div>
+             </div>
 
-      <div id="doctors" class="dashboard-section" style="display: none">
-        <h2>Doctors</h2>
-        <table>
-          <thead>
+             <div class="tab-pane fade" id="admins" role="tabpanel" aria-labelledby="admins-tab">
+                 <div class="card">
+                    <div class="card-header">Admins Management</div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+    <table class="table table-striped table-hover table-bordered table-sm align-middle">
+        <thead class="table-light">
             <tr>
-              <th>ID</th>
-              <th>First Name</th>
-              <th>Last Name</th>
-              <th>Specialization</th>
-              <th>Actions</th>
+                <th>ID</th>
+                <th>First Name</th> <th>Last Name</th>  <th>Email (Username)</th>
+                <th>Role</th>
+                <th>Enabled</th>
+                <th>Actions</th>
             </tr>
-          </thead>
-          <tbody>
-            <tr th:each="doctor : ${doctors}">
-              <td th:text="${doctor.doctorId}"></td>
-              <td th:text="${doctor.firstName}"></td>
-              <td th:text="${doctor.lastName}"></td>
-              <td th:text="${doctor.specialization}"></td>
-              <td>
-                <a
-                  th:href="@{'/admin/edit-doctor/' + ${doctor.doctorId}}"
-                  class="button button-edit"
-                  >Edit</a
-                >
-                <a
-                  th:href="@{'/admin/delete-doctor/' + ${doctor.doctorId}}"
-                  class="button button-cancel"
-                  >Delete</a
-                >
-              </td>
+        </thead>
+        <tbody>
+            <tr th:each="adminUser : ${admins}"> <td th:text="${adminUser.id}"></td>
+                <td th:text="${adminUser.firstName}"></td>
+                <td th:text="${adminUser.lastName}"></td>
+                <td th:text="${adminUser.email}"></td>
+                <td th:text="${adminUser.role}"></td>
+                <td>
+                     <span class="badge" th:classappend="${adminUser.enabled ? 'bg-success' : 'bg-secondary'}" th:text="${adminUser.enabled ? 'Yes' : 'No'}"></span>
+                </td>
+                <td>
+                    <div class="btn-group btn-group-sm">
+                         <a th:href="@{'/admin/edit-admin/' + ${adminUser.id}}"
+                           class="btn btn-outline-primary" title="Edit">
+                           <i class="bi bi-pencil-square"></i> Edit
+                        </a>
+                        <a th:href="@{'/admin/delete-admin/' + ${adminUser.id}}"
+                           class="btn btn-outline-danger" title="Delete"
+                           onclick="return confirm('Are you sure? Deleting admins can have consequences.');">
+                           <i class="bi bi-trash"></i> Delete
+                        </a>
+                        </div>
+                </td>
             </tr>
-          </tbody>
-        </table>
-      </div>
+            <tr th:if="${#lists.isEmpty(admins)}">
+                  <td colspan="7" class="text-center text-muted">No admin users found. <a th:href="@{/admin/add-admin}">Add one?</a></td>
+             </tr>
+        </tbody>
+    </table>
+</div>
+<div class="mt-3">
+     <a th:href="@{/admin/add-admin}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add New Admin</a>
+</div>
+                         </div>
+                </div>
+            </div>
 
-      <div id="admins" class="dashboard-section" style="display: none">
-        <h2>Admins</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Username</th>
-              <th>Role</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr th:each="admin : ${admins}">
-              <td th:text="${admin.id}"></td>
-              <td th:text="${admin.username}"></td>
-              <td th:text="${admin.role}"></td>
-              <td>
-                <a
-                  th:href="@{'/admin/edit-admin/' + ${admin.id}}"
-                  class="button button-edit"
-                  >Edit</a
-                >
-                <a
-                  th:href="@{'/admin/delete-admin/' + ${admin.id}}"
-                  class="button button-cancel"
-                  >Delete</a
-                >
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div id="services" class="dashboard-section" style="display: none">
-        <h2>Manage Services</h2>
+             <div class="tab-pane fade" id="services" role="tabpanel" aria-labelledby="services-tab">
+                 <div class="card">
+                    <div class="card-header">Services Management</div>
+                    <div class="card-body">
+                        <div class="row">
+    <div class="col-md-4 mb-4">
+        <h5 class="mb-3">Add New Service</h5>
         <form th:action="@{/admin/services/add}" method="post">
-          <div class="form-group">
-            <label>Service Name:</label>
-            <input type="text" name="name" class="form-control" required />
-          </div>
-          <div class="form-group">
-            <label>Description:</label>
-            <textarea
-              name="description"
-              class="form-control"
-              required
-            ></textarea>
-          </div>
-          <button type="submit" class="button button-primary">
-            Add Service
-          </button>
+             <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
+             <div class="mb-3">
+                 <label for="serviceName" class="form-label">Service Name:</label>
+                 <input type="text" id="serviceName" name="name" class="form-control form-control-sm" required />
+             </div>
+             <div class="mb-3">
+                  <label for="serviceDesc" class="form-label">Description:</label>
+                  <textarea id="serviceDesc" name="description" class="form-control form-control-sm" rows="3" required></textarea>
+             </div>
+             <div class="mb-3">
+                  <label for="serviceFee" class="form-label">Fee (PHP):</label> <input type="number" step="0.01" min="0" id="serviceFee" name="priceserviceFee" class="form-control form-control-sm" required />
+             </div>
+             <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-plus-circle"></i> Add Service</button>
         </form>
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Service Name</th>
-              <th>Description</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr th:each="service : ${services}">
-              <td th:text="${service.id}"></td>
-              <td th:text="${service.name}"></td>
-              <td th:text="${service.description}"></td>
-              <td>
-                <a
-                  th:href="@{'/admin/services/delete/' + ${service.id}}"
-                  class="button button-cancel"
-                  >Delete</a
-                >
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    </div>
 
-      <div id="settings" class="dashboard-section" style="display: none">
-        <h2>Clinic Working Hours</h2>
-        <div id="settingsErrorMessage" class="error-message"></div>
-        <form
-          th:action="@{/admin/settings/save}"
-          method="post"
-          id="clinicSettingsForm"
-          onsubmit="return validateSettings()"
-        >
-          <table>
-            <thead>
-              <tr>
-                <th>Day</th>
-                <th>Opening Time</th>
-                <th>Closing Time</th>
-              </tr>
+    <div class="col-md-8">
+         <h5 class="mb-3">Existing Services</h5>
+         <div class="table-responsive">
+            <table class="table table-striped table-hover table-bordered table-sm align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Fee (PHP)</th> <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="service : ${services}">
+                        <td th:text="${service.id}"></td>
+                        <td th:text="${service.name}"></td>
+                        <td th:text="${service.description}"></td>
+                        <td th:text="${#numbers.formatDecimal(service.priceserviceFee, 1, 'COMMA', 2, 'POINT')}"></td> <td>
+                            <div class="btn-group btn-group-sm">
+                                <a th:href="@{'/admin/services/delete/' + ${service.id}}"
+                                   class="btn btn-outline-danger" title="Delete"
+                                   onclick="return confirm('Are you sure you want to delete this service?');">
+                                   <i class="bi bi-trash"></i>Delete
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                     <tr th:if="${#lists.isEmpty(services)}">
+                          <td colspan="5" class="text-center text-muted">No services configured yet.</td>
+                     </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+                         </div>
+                </div>
+            </div>
+
+             <div class="tab-pane fade" id="settings" role="tabpanel" aria-labelledby="settings-tab">
+                 <div class="card">
+                    <div class="card-header">Clinic Settings</div>
+                    <div class="card-body">
+                       <h5 class="mb-3">Clinic Working Hours</h5>
+<form th:action="@{/admin/settings/save}" method="post" id="clinicSettingsForm">
+     <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
+    <div id="settingsErrorMessage" class="alert alert-danger d-none" role="alert"></div> <div class="table-responsive">
+        <table class="table table-bordered table-sm align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Day</th>
+                    <th>Opening Time</th>
+                    <th>Closing Time</th>
+                </tr>
             </thead>
             <tbody>
-              <tr th:each="setting : ${settings}">
-                <td>
-                  <input type="hidden" name="ids" th:value="${setting.id}" />
-                  <input
-                    type="text"
-                    name="days"
-                    th:value="${setting.dayOfWeek}"
-                    readonly
-                    class="form-control"
-                  />
-                </td>
-                <td class="time-input">
-                  <input
-                    type="time"
-                    name="openingTimes"
-                    th:value="${#temporals.format(setting.openingTime, 'HH:mm')}"
-                    required
-                    class="form-control opening-time"
-                  />
-                </td>
-                <td class="time-input">
-                  <input
-                    type="time"
-                    name="closingTimes"
-                    th:value="${#temporals.format(setting.closingTime, 'HH:mm')}"
-                    required
-                    class="form-control closing-time"
-                  />
-                </td>
-              </tr>
+                <tr th:each="setting : ${settings}">
+                    <td class="fw-bold">
+                         <input type="hidden" name="ids" th:value="${setting.id}" />
+                         <input type="text" name="days" th:value="${setting.dayOfWeek}" class="form-control-plaintext form-control-sm fw-bold" readonly />
+                    </td>
+                    <td>
+                         <input type="time" name="openingTimes" th:value="${setting.openingTime != null ? #temporals.format(setting.openingTime, 'HH:mm') : ''}" required class="form-control form-control-sm opening-time" />
+                    </td>
+                     <td>
+                         <input type="time" name="closingTimes" th:value="${setting.closingTime != null ? #temporals.format(setting.closingTime, 'HH:mm') : ''}" required class="form-control form-control-sm closing-time" />
+                    </td>
+                </tr>
+                 <tr th:if="${#lists.isEmpty(settings)}">
+                      <td colspan="3" class="text-center text-muted">Clinic settings not initialized.</td>
+                 </tr>
             </tbody>
-          </table>
-          <button type="submit" class="button button-primary">
-            Save Changes
-          </button>
-        </form>
-      </div>
+        </table>
     </div>
-    <script src="/js/admin-dashboard.js"></script>
-  </body>
+    <div class="mt-3 text-end">
+         <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Save Changes</button>
+    </div>
+</form>
+
+<script>
+    // Simple validation for settings (add this to admin-dashboard.js if preferred)
+    const settingsForm = document.getElementById('clinicSettingsForm');
+    if (settingsForm) {
+        settingsForm.addEventListener('submit', function(event) {
+            const errorDiv = document.getElementById('settingsErrorMessage');
+            errorDiv.textContent = ''; // Clear previous errors
+            errorDiv.classList.add('d-none');
+            let isValid = true;
+
+            const rows = settingsForm.querySelectorAll('tbody tr');
+            rows.forEach(row => {
+                const dayInput = row.querySelector('input[name="days"]');
+                const openingInput = row.querySelector('.opening-time');
+                const closingInput = row.querySelector('.closing-time');
+
+                if (openingInput && closingInput && openingInput.value && closingInput.value) {
+                    if (openingInput.value >= closingInput.value) {
+                        errorDiv.textContent += `Closing time must be after opening time for ${dayInput.value}. `;
+                        isValid = false;
+                    }
+                }
+            });
+
+            if (!isValid) {
+                event.preventDefault(); // Stop form submission
+                errorDiv.classList.remove('d-none');
+            }
+        });
+    }
+</script>
+                         </div>
+                </div>
+            </div>
+
+        </div> </div> <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script th:src="@{/js/admin-dashboard.js}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</body>
 </html>

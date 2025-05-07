@@ -1,6 +1,7 @@
 package com.clinic.appointment_system.model;
 
 import java.util.List;
+import java.util.ArrayList; // Import ArrayList
 
 import jakarta.persistence.*;
 import lombok.Data;
@@ -20,68 +21,48 @@ public class Doctor {
     @Column(unique = true) // Ensure email is unique
     private String email;
 
-    @OneToMany(mappedBy = "doctor", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<DoctorAvailability> availability;
-    
+    // Existing availability (primarily for off-days now)
+    @OneToMany(mappedBy = "doctor", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<DoctorAvailability> availability = new ArrayList<>(); // Initialize
+
+    // New: Relationship to recurring schedule rules
+    @OneToMany(mappedBy = "doctor", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<DoctorScheduleRule> scheduleRules = new ArrayList<>(); // Initialize
+
     private Double consultationFee;
 
-	public Double getConsultationFee() {
-		return consultationFee;
-	}
+    // Getters and Setters are handled by @Data annotation
+    // Lombok will generate:
+    // getDoctorId(), setDoctorId(Long)
+    // getFirstName(), setFirstName(String)
+    // getLastName(), setLastName(String)
+    // getSpecialization(), setSpecialization(String)
+    // getEmail(), setEmail(String)
+    // getAvailability(), setAvailability(List<DoctorAvailability>)
+    // getScheduleRules(), setScheduleRules(List<DoctorScheduleRule>) // New getter/setter
+    // getConsultationFee(), setConsultationFee(Double)
 
-	public void setConsultationFee(Double consultationFee) {
-		this.consultationFee = consultationFee;
-	}
+    // Utility method to add a rule (maintains bi-directional link) - Optional but helpful
+    public void addScheduleRule(DoctorScheduleRule rule) {
+        scheduleRules.add(rule);
+        rule.setDoctor(this);
+    }
 
-	public Long getDoctorId() {
-		return doctorId;
-	}
+    // Utility method to remove a rule - Optional
+    public void removeScheduleRule(DoctorScheduleRule rule) {
+        scheduleRules.remove(rule);
+        rule.setDoctor(null);
+    }
 
-	public void setDoctorId(Long doctorId) {
-		this.doctorId = doctorId;
-	}
+     // Utility method to add availability (maintains bi-directional link) - Optional but helpful
+    public void addAvailability(DoctorAvailability avail) {
+        availability.add(avail);
+        avail.setDoctor(this);
+    }
 
-	public String getFirstName() {
-		return firstName;
-	}
-
-	public void setFirstName(String firstName) {
-		this.firstName = firstName;
-	}
-
-	public String getLastName() {
-		return lastName;
-	}
-
-	public void setLastName(String lastName) {
-		this.lastName = lastName;
-	}
-
-	public String getSpecialization() {
-		return specialization;
-	}
-
-	public void setSpecialization(String specialization) {
-		this.specialization = specialization;
-	}
-
-	public String getEmail() {
-		return email;
-	}
-
-	public void setEmail(String email) {
-		this.email = email;
-	}
-
-	public List<DoctorAvailability> getAvailability() {
-		return availability;
-	}
-
-	public void setAvailability(List<DoctorAvailability> availability) {
-		this.availability = availability;
-	}
-
-    
-	
-	
+    // Utility method to remove availability - Optional
+    public void removeAvailability(DoctorAvailability avail) {
+        availability.remove(avail);
+        avail.setDoctor(null);
+    }
 }

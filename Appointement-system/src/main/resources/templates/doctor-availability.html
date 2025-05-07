@@ -1,73 +1,117 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
-    <title>Doctor Availability</title>
+    <title>Doctor Schedule Management</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" th:href="@{/css/doctor-availability.css}">
+    <style>
+        .schedule-table th, .schedule-table td { vertical-align: middle; }
+        .time-input { width: 120px; } /* Adjust width as needed */
+         .day-row { border-bottom: 1px solid #eee; padding-top: 10px; padding-bottom: 10px; }
+        .day-label { font-weight: bold; }
+    </style>
 </head>
 <body>
 <div class="container mt-4">
-    <h2>Set Your Availability</h2>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+         <h1 th:text="'Schedule Management - Dr. ' + ${doctorName}">Schedule Management</h1>
+         <div>
+             <a th:href="@{/doctor/dashboard}" class="btn btn-secondary">Back to Dashboard</a>
+             <form th:action="@{/logout}" method="post" style="display: inline-block; margin-left: 10px;">
+                  <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" /> <button type="submit" class="btn btn-danger">Logout</button>
+             </form>
+         </div>
+    </div>
 
-    <form action="/doctor/availability" method="post">
-        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
 
-        <div class="mb-3">
-            <label for="startTimestamp" class="form-label">Start Date & Time:</label>
-            <input type="datetime-local" id="startTimestamp" name="startTimestamp" class="form-control" required>
-        </div>
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+        <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
 
-        <div class="mb-3">
-            <label for="endTimestamp" class="form-label">End Date & Time:</label>
-            <input type="datetime-local" id="endTimestamp" name="endTimestamp" class="form-control" required>
-        </div>
+    <div class="availability-section mb-4">
+        <h2>Recurring Weekly Schedule</h2>
+        <p>Set your standard working hours for each day of the week. Leave times blank to mark the day as unavailable in your regular schedule.</p>
 
-        <button type="submit" class="btn btn-primary">Save Availability</button>
-    </form>
+        <form th:action="@{/doctor/schedule/rules/save}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+             <table class="table schedule-table">
+                <thead>
+                    <tr>
+                        <th>Day</th>
+                        <th>Start Time</th>
+                        <th>End Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                     <tr th:each="day : ${allDaysOfWeek}" th:with="rule=${scheduleMap.get(day)}">
+                         <td class="day-label" th:text="${#strings.capitalize(#strings.toLowerCase(day.toString()))}">Day</td>
+                         <td>
+                             <input type="hidden" name="dayOfWeek" th:value="${day}" />
+                             <input type="time" name="startTime" class="form-control time-input"
+                                    th:value="${rule != null and rule.startTime != null ? #temporals.format(rule.startTime, 'HH:mm') : ''}" />
+                         </td>
+                         <td>
+                             <input type="time" name="endTime" class="form-control time-input"
+                                    th:value="${rule != null and rule.endTime != null ? #temporals.format(rule.endTime, 'HH:mm') : ''}" />
+                         </td>
+                     </tr>
+                 </tbody>
+             </table>
+             <div class="mt-3 text-center">
+                <button type="submit" class="btn btn-success btn-lg">Save Weekly Schedule</button>
+             </div>
+         </form>
 
-    <h3 class="mt-4">Your Current Availability</h3>
-    <table class="table table-bordered">
-        <thead>
-            <tr>
-                <th>Start Date & Time</th>
-                <th>End Date & Time</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="slot : ${availability}">
-                <td th:text="${#temporals.format(slot.startTimestamp, 'yyyy-MM-dd HH:mm')}"></td>
-                <td th:text="${#temporals.format(slot.endTimestamp, 'yyyy-MM-dd HH:mm')}"></td>
-            </tr>
-        </tbody>
-    </table>
+    </div>
 
-    <!-- Section to Set Off Days -->
-    <h2 class="mt-4">Set Your Off Days</h2>
 
-    <form action="/doctor/offday" method="post">
-        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+     <div class="offdays-section">
+        <h2>Specific Off-Days / Unavailability</h2>
+        <p>Add specific dates when you will be unavailable, overriding your recurring schedule.</p>
 
-        <div class="mb-3">
-            <label for="offDay" class="form-label">Select Off Day:</label>
-            <input type="date" id="offDay" name="offDay" class="form-control" required>
-        </div>
+        <form th:action="@{/doctor/offday/add}" method="post" class="row g-3 align-items-end mb-3">
+             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+             <div class="col-md-4">
+                 <label for="offDayDate" class="form-label">Select Date:</label>
+                 <input type="date" id="offDayDate" name="offDayDate" class="form-control" required
+                        th:attr="min=${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}">
+             </div>
+             <div class="col-md-auto">
+                 <button type="submit" class="btn btn-danger">Add Off-Day</button>
+             </div>
+        </form>
 
-        <button type="submit" class="btn btn-danger">Set Off Day</button>
-    </form>
+        <h3 class="mt-4">Your Current Off-Days</h3>
+        <div th:if="${offDays.empty}" class="alert alert-secondary">No specific off-days currently set.</div>
+        <table th:if="${!offDays.empty}" class="table table-bordered table-striped table-sm">
+            <thead class="table-light">
+                <tr>
+                    <th>Off Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="offDay : ${offDays}">
+                    <td th:text="${#temporals.format(offDay.startTimestamp, 'EEEE, dd MMMM yyyy')}"></td>
+                     <td>
+                        <form th:action="@{/doctor/offday/delete}" method="post" style="display: inline;">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            <input type="hidden" name="availabilityId" th:value="${offDay.id}" />
+                            <button type="submit" class="btn btn-sm btn-warning"
+                                    onclick="return confirm('Are you sure you want to remove this off-day?');">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 
-    <h3 class="mt-4">Your Off Days</h3>
-    <table class="table table-bordered table-danger">
-        <thead>
-            <tr>
-                <th>Off Date</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="offDay : ${offDays}">
-                <td th:text="${#temporals.format(offDay.startTimestamp, 'yyyy-MM-dd')}"></td>
-            </tr>
-        </tbody>
-    </table>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

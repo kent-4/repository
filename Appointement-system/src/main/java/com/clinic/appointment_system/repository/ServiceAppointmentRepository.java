@@ -3,6 +3,7 @@ package com.clinic.appointment_system.repository;
 import com.clinic.appointment_system.dto.ServiceAppointmentDTO;
 import com.clinic.appointment_system.model.ServiceAppointment;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +13,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ServiceAppointmentRepository extends JpaRepository<ServiceAppointment, Long> {
+	
+	// Find service appointments with specific statuses before a given date
+    List<ServiceAppointment> findAllByStatusInAndAppointmentDateBefore(List<String> statuses, LocalDateTime cutoffDate);
 	
 	
 	@Query("SELECT new com.clinic.appointment_system.dto.ServiceAppointmentDTO(" +

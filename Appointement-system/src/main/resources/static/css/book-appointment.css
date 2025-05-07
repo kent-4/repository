@@ -28,3 +28,18 @@ h1 {
         color: #6c757d;
         text-decoration: line-through;
     }
+    
+    /* Styles for Flatpickr off-days */
+.flatpickr-day.off-day {
+    background-color: #f8d7da !important; /* Light red background */
+    color: #721c24 !important;           /* Dark red text */
+    border-color: #f5c6cb !important;    /* Optional: Slightly darker border */
+    cursor: not-allowed !important;
+}
+
+/* Ensure hover doesn't override the off-day style */
+.flatpickr-day.off-day:hover {
+    background-color: #f8d7da !important;
+    color: #721c24 !important;
+    border-color: #f5c6cb !important;
+}

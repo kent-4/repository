@@ -14,7 +14,14 @@
             <a class="btn btn-primary" th:href="@{/doctor/availability}">Set Availability</a>
         </div>
         <div>
-            <a class="btn btn-danger" th:href="@{/logout}">Logout</a>
+            <form
+          th:action="@{/logout}"
+          method="post"
+          style="display: inline"
+          class="logout"
+        >
+          <button type="submit" class="btn btn-danger" >Logout</button>
+        </form>
         </div>
     </div>
 
@@ -35,14 +42,15 @@
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label for="filterPeriod" class="form-label">Time Period</label>
-                    <select class="form-select" id="filterPeriod" name="period">
-                        <option value="">All</option>
-                        <option value="today">Today</option>
-                        <option value="week">This Week</option>
-                        <option value="month">This Month</option>
-                    </select>
-                </div>
+                <label for="filterStatus" class="form-label">Status</label>
+                <select class="form-select" id="filterStatus" name="status">
+                    <option value="">All</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Confirmed">Confirmed</option>
+                    <option value="Done">Done</option>
+                    <option value="Cancelled">Cancelled</option>
+                    <option value="Missed">Missed</option>   <option value="No Show">No Show</option> </select>
+            </div>
                 <div class="col-md-2">
                     <label for="sortOrder" class="form-label">Sort By</label>
                     <select class="form-select" id="sortOrder" name="sort">

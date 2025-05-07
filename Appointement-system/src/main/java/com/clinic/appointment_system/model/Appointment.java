@@ -1,13 +1,14 @@
+// Path: Appointement-system/src/main/java/com/clinic/appointment_system/model/Appointment.java
 package com.clinic.appointment_system.model;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.FutureOrPresent; // Use FutureOrPresent
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+// Removed: import java.time.format.DateTimeFormatter;
 
 @Entity
 @Data
@@ -17,133 +18,71 @@ public class Appointment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long appointmentId;
 
-    @ManyToOne
-    @JoinColumn(name = "patient_id")
+    @ManyToOne(fetch = FetchType.LAZY) // Use Lazy loading
+    @JoinColumn(name = "patient_id", nullable = false) // patient is required
     private Patient patient;
 
-    @ManyToOne
-    @JoinColumn(name = "doctor_id")
+    @ManyToOne(fetch = FetchType.LAZY) // Use Lazy loading
+    @JoinColumn(name = "doctor_id", nullable = false) // doctor is required
     private Doctor doctor;
 
+    // Store the exact start time of the appointment (hourly slot start)
     @NotNull(message = "Appointment date and time are required")
-    @Future(message = "Appointment date must be in the future")
+    @FutureOrPresent(message = "Appointment date must be in the present or future") // Allow booking for today
+    @Column(nullable = false)
     private LocalDateTime appointmentDate;
 
     @NotEmpty(message = "Reason for appointment is required")
     private String reason;
 
-    private String status;
-    
- // Add timestamp fields
+    @Column(length = 50) // Add length limit for status
+    private String status; // e.g., Pending, Confirmed, Done, Cancelled
+
+    // Timestamps for tracking
+    @Column(nullable = false, updatable = false) // Ensure createdAt is not updated
     private LocalDateTime createdAt;
+
     private LocalDateTime confirmedAt;
     private LocalDateTime completedAt;
-    
-    // Initialize createdAt in constructor
-    public Appointment() {
-        this.createdAt = LocalDateTime.now();
-    }
-    
-    
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-    
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
-    
-    public LocalDateTime getConfirmedAt() {
-        return confirmedAt;
-    }
-    
-    public void setConfirmedAt(LocalDateTime confirmedAt) {
-        this.confirmedAt = confirmedAt;
-    }
-    
-    public LocalDateTime getCompletedAt() {
-        return completedAt;
-    }
-    
-    public void setCompletedAt(LocalDateTime completedAt) {
-        this.completedAt = completedAt;
-    }
-    
-    
-	public Long getAppointmentId() {
-		return appointmentId;
-	}
-	public void setAppointmentId(Long appointmentId) {
-		this.appointmentId = appointmentId;
-	}
-	public Patient getPatient() {
-		return patient;
-	}
-	public void setPatient(Patient patient) {
-		this.patient = patient;
-	}
-	public Doctor getDoctor() {
-		return doctor;
-	}
-	public void setDoctor(Doctor doctor) {
-		this.doctor = doctor;
-	}
-	public LocalDateTime getAppointmentDate() {
-		return appointmentDate;
-	}
-	
-	public void setAppointmentDate(String appointmentDateString) {
-        // Convert "Saturday 13:02 - 21:02" to LocalDateTime
-        this.appointmentDate = parseAppointmentDate(appointmentDateString);
+    private LocalDateTime cancelledAt; // Added cancelled timestamp
+
+
+    @PrePersist // Automatically set createdAt before persisting
+    protected void onCreate() {
+        createdAt = LocalDateTime.now();
     }
 
-	private LocalDateTime parseAppointmentDate(String appointmentDateString) {
-	    if (appointmentDateString == null || appointmentDateString.isEmpty()) {
-	        return null;
-	    }
+    // Lombok @Data provides getters and setters
 
-	    try {
-	        // Example input: "Saturday 13:02 - 21:02"
-	        String[] parts = appointmentDateString.split(" ");
-	        String dayOfWeek = parts[0]; // "Saturday"
-	        String startTime = parts[1]; // "13:02"
+    // Removed: setAppointmentDate(String) and parseAppointmentDate() methods
+    // Removed: setAvailability(DoctorAvailability) method and the @ManyToOne link if decided obsolete.
+    // Keep the link for now if historical data relies on it, but don't use it for new bookings.
+    // @ManyToOne
+    // @JoinColumn(name = "availability_id") // Make nullable if removing mandatory link
+    // private DoctorAvailability availability;
 
-	        // Convert day to actual date
-	        LocalDateTime now = LocalDateTime.now();
-	        LocalDateTime appointmentDate = now.with(java.time.DayOfWeek.valueOf(dayOfWeek.toUpperCase()));
+    // Getters and Setters for Timestamps (provided by @Data)
+    // public LocalDateTime getCreatedAt() { ... }
+    // public void setCreatedAt(LocalDateTime createdAt) { ... }
+    // public LocalDateTime getConfirmedAt() { ... }
+    // public void setConfirmedAt(LocalDateTime confirmedAt) { ... }
+    // public LocalDateTime getCompletedAt() { ... }
+    // public void setCompletedAt(LocalDateTime completedAt) { ... }
+     public LocalDateTime getCancelledAt() { return cancelledAt; }
+     public void setCancelledAt(LocalDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
 
-	        // If the selected day has already passed this week, move to next week
-	        if (appointmentDate.isBefore(now)) {
-	            appointmentDate = appointmentDate.plusWeeks(1);
-	        }
 
-	        // Parse time and apply it to the date
-	        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
-	        appointmentDate = appointmentDate.with(java.time.LocalTime.parse(startTime, timeFormatter));
-
-	        return appointmentDate;
-	    } catch (Exception e) {
-	        throw new IllegalArgumentException("Invalid appointment date format: " + appointmentDateString, e);
-	    }
-
-    }
-	public void setAppointmentDate(LocalDateTime appointmentDate) {
-		this.appointmentDate = appointmentDate;
-	}
-	public String getReason() {
-		return reason;
-	}
-	public void setReason(String reason) {
-		this.reason = reason;
-	}
-	public String getStatus() {
-		return status;
-	}
-	public void setStatus(String status) {
-		this.status = status;
-	}
-	public void setAvailability(DoctorAvailability selectedAvailability) {
-		// TODO Auto-generated method stub
-		
-	}
+    // Other getters/setters (provided by @Data)
+    // public Long getAppointmentId() { ... }
+	// public void setAppointmentId(Long appointmentId) { ... }
+	// public Patient getPatient() { ... }
+	// public void setPatient(Patient patient) { ... }
+	// public Doctor getDoctor() { ... }
+	// public void setDoctor(Doctor doctor) { ... }
+	// public LocalDateTime getAppointmentDate() { ... }
+    // public void setAppointmentDate(LocalDateTime appointmentDate) { ... }
+	// public String getReason() { ... }
+	// public void setReason(String reason) { ... }
+	// public String getStatus() { ... }
+	// public void setStatus(String status) { ... }
 }

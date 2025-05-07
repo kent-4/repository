@@ -2,6 +2,9 @@ package com.clinic.appointment_system.service;
 
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.repository.AppointmentRepository;
+
+import jakarta.transaction.Transactional;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -45,6 +48,28 @@ public class AppointmentService {
             Appointment appointment = optionalAppointment.get();
             appointment.setStatus("Done");
             appointment.setCompletedAt(LocalDateTime.now());
+            return appointmentRepository.save(appointment);
+        }
+        throw new IllegalArgumentException("Appointment not found with ID: " + id);
+    }
+    
+    
+    @Transactional // Add if not present
+    public Appointment markAppointmentNoShow(Long id) {
+        Optional<Appointment> optionalAppointment = appointmentRepository.findById(id);
+        if (optionalAppointment.isPresent()) {
+            Appointment appointment = optionalAppointment.get();
+            // Allow marking Confirmed appointments as No Show, ideally after the appointment time
+            if (!"Confirmed".equalsIgnoreCase(appointment.getStatus())) {
+                 throw new IllegalStateException("Only Confirmed appointments can be marked as No Show. Current status: " + appointment.getStatus());
+            }
+             // Optional: Add check if appointment date is actually in the past
+            // if (appointment.getAppointmentDate().isAfter(LocalDateTime.now())) {
+            //     throw new IllegalStateException("Cannot mark a future appointment as No Show.");
+            // }
+            appointment.setStatus("No Show");
+            // Optional: Add a specific timestamp field if needed
+            // appointment.setNoShowAt(LocalDateTime.now());
             return appointmentRepository.save(appointment);
         }
         throw new IllegalArgumentException("Appointment not found with ID: " + id);

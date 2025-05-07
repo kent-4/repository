@@ -1,272 +1,202 @@
-/* Reset and base styles */
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+/* Enhanced CSS for Admin Dashboard (admin-dashboard-enhanced.css) */
+/* Works alongside Bootstrap 5 */
+
+/* --- Variables --- */
+:root {
+    --admin-bg-color: #f8f9fa; /* Light grey background */
+    --admin-card-bg: #ffffff; /* White cards */
+    --admin-primary-color: #0d6efd; /* Bootstrap primary blue */
+    --admin-secondary-color: #6c757d; /* Bootstrap secondary grey */
+    --admin-success-color: #198754; /* Bootstrap success green */
+    --admin-danger-color: #dc3545; /* Bootstrap danger red */
+    --admin-warning-color: #ffc107; /* Bootstrap warning yellow */
+    --admin-info-color: #0dcaf0; /* Bootstrap info cyan */
+    --admin-light-color: #f8f9fa;
+    --admin-dark-color: #212529;
+    --admin-text-color: #343a40; /* Dark grey text */
+    --admin-border-color: #dee2e6; /* Standard border color */
+    --admin-hover-bg: #e9ecef; /* Light hover background */
+    --admin-font-family: 'Inter', sans-serif; /* Clean sans-serif font */
 }
 
-body {
-    font-family: Arial, sans-serif;
-    line-height: 1.6;
-    background-color: #f4f4f4;
-    padding: 20px;
+/* --- General Styles --- */
+body.admin-dashboard-body { /* Add this class to the <body> tag in admin-dashboard.html */
+    background-color: var(--admin-bg-color);
+    font-family: var(--admin-font-family);
+    color: var(--admin-text-color);
 }
 
-/* Container */
 .container {
-    max-width: 1200px;
-    margin: 0 auto;
-    background-color: white;
-    padding: 20px;
-    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    max-width: 1400px; /* Allow slightly wider container for dashboards */
 }
 
-/* Typography */
-h1, h2 {
-    color: #333;
-    margin-bottom: 20px;
+/* --- Header --- */
+.dashboard-header {
+    border-bottom: 2px solid var(--admin-primary-color);
+    margin-bottom: 1.5rem; /* More space below header */
+    padding-bottom: 1rem;
 }
 
-/* Tables */
-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 20px;
+.dashboard-header h1 {
+    color: var(--admin-primary-color);
+    font-weight: 600;
 }
 
-table, th, td {
-    border: 1px solid #ddd;
-}
-
-th, td {
-    padding: 12px;
-    text-align: left;
-}
-
-th {
-    background-color: #f2f2f2;
-    font-weight: bold;
-}
-
-/* Navbar Styles */
-        .navbar {
-            background-color: #333;
-            overflow: hidden;
-            margin-bottom: 20px;
-        }
-
-        .navbar a {
-            float: left;
-            display: block;
-            color: white;
-            text-align: center;
-            padding: 14px 16px;
-            text-decoration: none;
-        }
-
-        .navbar a:hover {
-            background-color: #ddd;
-            color: black;
-        }
-
-        .navbar .logout {
-            float: right;
-        }
-
-        /* Active Class */
-        .navbar a.active {
-            background-color: #4CAF50;
-            color: white;
-        }
-
-/* Action Buttons */
-.button {
-    display: inline-block;
-    padding: 8px 16px;
-    margin: 4px 2px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    text-decoration: none;
-    font-size: 14px;
-    transition: background-color 0.3s ease;
-}
-
-.button-primary {
-    background-color: #4CAF50;
-    color: white;
-}
-
-.button-edit {
-    background-color: #008CBA;
-    color: white;
-}
-
-.button-cancel {
-    background-color: #f44336;
-    color: white;
-}
-
-.button-primary:hover {
-    background-color: #45a049;
-}
-
-.button-edit:hover {
-    background-color: #007399;
-}
-
-.button-cancel:hover {
-    background-color: #d32f2f;
-}
-
-/* Forms */
-.form-group {
-    margin-bottom: 15px;
-}
-
-.form-control {
-    width: 100%;
-    padding: 8px;
-    margin-top: 5px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-}
-
-/* Error Message */
-.error-message {
-    color: red;
-    margin-bottom: 15px;
-}
-
-/* Responsive Adjustments */
-@media (max-width: 768px) {
-    table {
-        font-size: 14px;
-    }
-    
-    .button {
-        padding: 6px 12px;
-        font-size: 12px;
-    }
-}
-
-/* Status Tabs */
-.status-tabs {
-    display: flex;
-    margin-bottom: 20px;
-    border-bottom: 1px solid #ddd;
-}
-
-.status-tab {
-    padding: 10px 20px;
-    margin-right: 5px;
-    background-color: #f2f2f2;
-    border: none;
-    border-radius: 4px 4px 0 0;
-    cursor: pointer;
-    transition: all 0.3s ease;
-}
-
-.status-tab:hover {
-    background-color: #ddd;
-}
-
-.status-tab.active {
-    background-color: #4CAF50;
-    color: white;
-}
-
-/* Table row filtering */
-tr[data-status] {
-    display: table-row;
-}
-
-tr.hidden-row {
-    display: none;
-}
-
-/* Service Tabs */
-.service-tabs {
-    display: flex;
-    margin-bottom: 20px;
-    border-bottom: 1px solid #ddd;
-}
-
-.service-tab {
-    padding: 10px 20px;
-    margin-right: 5px;
-    background-color: #f2f2f2;
-    border: none;
-    border-radius: 4px 4px 0 0;
-    cursor: pointer;
-    transition: all 0.3s ease;
-}
-
-.service-tab:hover {
-    background-color: #ddd;
-}
-
-.service-tab.active {
-    background-color: #008CBA; /* Or any color you prefer for the active tab */
-    color: white;
-}
-
-/* Add to admin-dashboard.css */
-.sort-controls {
-    margin-bottom: 15px;
-    padding: 10px;
-    background-color: #f9f9f9;
-    border-radius: 4px;
-}
-
-.sort-button {
-    padding: 6px 12px;
-    margin-left: 5px;
-    background-color: #f2f2f2;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-}
-
-.sort-button:hover {
-    background-color: #ddd;
-}
-
-.sort-button.active {
-    background-color: #4CAF50;
-    color: white;
-}
-
-
-/* Status badge styling */
-.status-badge {
-    display: inline-block;
-    padding: 0.25em 0.6em;
-    font-size: 85%;
+/* --- Navigation Tabs --- */
+#adminTab .nav-link {
+    color: var(--admin-secondary-color);
     font-weight: 500;
-    line-height: 1;
-    text-align: center;
-    white-space: nowrap;
-    vertical-align: baseline;
-    border-radius: 0.25rem;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    margin-right: 5px;
+    transition: color 0.2s ease-in-out, border-color 0.2s ease-in-out;
+}
+
+#adminTab .nav-link:hover {
+    color: var(--admin-primary-color);
+    border-bottom-color: var(--admin-hover-bg);
+}
+
+#adminTab .nav-link.active {
+    color: var(--admin-primary-color);
+    background-color: transparent; /* Remove default active background */
+    border-bottom: 3px solid var(--admin-primary-color);
+    font-weight: 600;
+}
+
+/* --- Cards --- */
+.card {
+    border: 1px solid var(--admin-border-color);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+    margin-bottom: 1.5rem; /* Consistent spacing */
+}
+
+.card-header {
+    background-color: var(--admin-light-color);
+    border-bottom: 1px solid var(--admin-border-color);
+    font-weight: 600;
+    color: var(--admin-dark-color);
+    padding: 0.75rem 1.25rem;
+}
+
+/* --- Tables --- */
+.table {
+    border-color: var(--admin-border-color);
+}
+
+.table thead th {
+    background-color: var(--admin-light-color);
+    border-bottom-width: 2px;
+    border-color: var(--admin-border-color);
+    font-weight: 600;
+    color: var(--admin-dark-color);
+    padding: 0.75rem; /* Adjust padding */
+    vertical-align: middle;
+}
+
+.table tbody tr:hover {
+    background-color: var(--admin-hover-bg);
+}
+
+.table td {
+    padding: 0.75rem; /* Consistent padding */
+    vertical-align: middle;
+}
+
+.table-sm th,
+.table-sm td {
+    padding: 0.5rem; /* Adjust padding for small tables */
+}
+
+/* --- Forms & Filters --- */
+.form-label {
+    font-weight: 500;
+    margin-bottom: 0.25rem;
+}
+
+.accordion-button:not(.collapsed) {
+    color: var(--admin-primary-color);
+    background-color: #e7f1ff; /* Lighter blue for expanded accordion */
+}
+
+.accordion-body {
+    background-color: #fdfdff; /* Slightly off-white for accordion body */
+}
+
+/* Filter Pills */
+.nav-pills .nav-link {
+    color: var(--admin-secondary-color);
+    background-color: var(--admin-light-color);
+    border: 1px solid var(--admin-border-color);
+    margin: 2px;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.8rem;
+}
+
+.nav-pills .nav-link.active {
     color: #fff;
+    background-color: var(--admin-primary-color);
+    border-color: var(--admin-primary-color);
 }
 
-.status-pending {
-    background-color: #ffc107;
-    color: #212529;
+.nav-pills .nav-link:hover:not(.active) {
+    background-color: var(--admin-hover-bg);
 }
 
-.status-confirmed {
-    background-color: #0d6efd;
+/* --- Buttons --- */
+.btn-group-sm > .btn i,
+.btn-sm i {
+    margin-right: 0.25rem; /* Space between icon and text in small buttons */
 }
 
-.status-done {
-    background-color: #198754;
+/* --- Badges (Keep existing Bootstrap colors, maybe adjust size/padding) --- */
+.badge {
+    font-size: 0.8em;
+    padding: 0.4em 0.6em;
 }
 
-.status-cancelled {
-    background-color: #dc3545;
+/* --- Charts --- */
+canvas {
+    max-width: 100%;
+    height: auto;
 }
+
+/* --- Responsive Adjustments --- */
+@media (max-width: 768px) {
+    .dashboard-header h1 {
+        font-size: 1.5rem;
+    }
+
+    #adminTab .nav-link {
+        padding: 0.5rem 0.75rem;
+        font-size: 0.9rem;
+    }
+
+    .table {
+        font-size: 0.9rem;
+    }
+}
+
+/* Optional: Adjust spacing or appearance of quick filter pills */
+#appointment-quick-filters .nav-link {
+    margin-right: 5px; /* Add a little space between pills */
+    margin-bottom: 5px; /* Allow wrapping nicely */
+}
+
+#appointment-quick-filters {
+    padding-bottom: 0.5rem; /* Add some space below the pills */
+}
+
+/* --- Specific Overrides from old admin-dashboard.css (if needed) --- */
+/* You can copy specific rules from the old CSS here if they are still required */
+/* Example:
+.status-pending { ... }
+.status-confirmed { ... }
+...etc...
+*/
+
+/* Ensure Bootstrap Icons are loaded if you use them */
+/* Example: @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css"); */
 
