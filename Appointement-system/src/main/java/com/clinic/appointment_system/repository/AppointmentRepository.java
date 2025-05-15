@@ -19,6 +19,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     
  // Find appointments with specific statuses before a given date
     List<Appointment> findAllByStatusInAndAppointmentDateBefore(List<String> statuses, LocalDateTime cutoffDate);
+    
+    List<Appointment> findByPatientPatientIdOrderByAppointmentDateDesc(Long patientId);
 
     @Query("SELECT a FROM Appointment a WHERE a.status = 'Pending'")
     List<Appointment> findPendingAppointments();
@@ -32,6 +34,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("SELECT a FROM Appointment a WHERE a.status = 'Done'")
     List<Appointment> findDoneAppointments();
     
+    
+    @Query("SELECT count(a) FROM Appointment a WHERE a.status = :status")
+    long countByStatus(@Param("status") String status);
     
     @Query("SELECT COUNT(a) FROM Appointment a WHERE a.doctor.doctorId = :doctorId AND a.appointmentDate = :appointmentDate AND a.status <> 'Cancelled' AND a.status <> 'No Show'") // Added No Show exclusion
     long countByDoctorDoctorIdAndAppointmentDateExcludingCancelled(

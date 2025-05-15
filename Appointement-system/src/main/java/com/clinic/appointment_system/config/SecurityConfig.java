@@ -38,6 +38,11 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(
+                		"/request-transaction-report",
+                		"/send-transaction-report",
+                        "/favicon.ico",
+                        "/booking-confirmation",
+                        "/api/services/**",
                     "/book-appointment", 
                     "/book-service",
                     "/", 

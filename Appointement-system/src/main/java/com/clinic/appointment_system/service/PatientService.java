@@ -2,6 +2,10 @@ package com.clinic.appointment_system.service;
 
 import com.clinic.appointment_system.model.Patient;
 import com.clinic.appointment_system.repository.PatientRepository;
+
+import java.util.Collections;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -32,5 +36,21 @@ public class PatientService {
 
     public Patient getPatientByEmail(String email) {
         return patientRepository.findByEmail(email);
+    }
+    
+    /**
+     * Searches for patients based on a search term (name or email).
+     * @param searchTerm The term to search for.
+     * @return A list of matching patients.
+     */
+    public List<Patient> searchPatients(String searchTerm) {
+        if (searchTerm == null || searchTerm.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return patientRepository.searchPatients(searchTerm.trim());
+    }
+
+    public Patient getPatientById(Long patientId) {
+        return patientRepository.findById(patientId).orElse(null);
     }
 }

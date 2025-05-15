@@ -45,6 +45,20 @@ public class AdminService {
 
     @Autowired
     private ServiceService serviceService;
+    
+    
+    
+    public long getMissedAppointmentCount() {
+        List<Appointment> missedAppointments = appointmentRepository.findByStatus("Missed");
+        return missedAppointments.size();
+        // Or if using countByStatus: return appointmentRepository.countByStatus("Missed");
+    }
+
+    public long getNoShowAppointmentCount() {
+        List<Appointment> noShowAppointments = appointmentRepository.findByStatus("No Show");
+        return noShowAppointments.size();
+        // Or if using countByStatus: return appointmentRepository.countByStatus("No Show");
+    }
 
     // Temporary storage for unverified users (for demonstration)
     private final Map<String, User> unverifiedUsers = new HashMap<>();

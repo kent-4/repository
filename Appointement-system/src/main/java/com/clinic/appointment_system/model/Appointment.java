@@ -45,12 +45,18 @@ public class Appointment {
     private LocalDateTime confirmedAt;
     private LocalDateTime completedAt;
     private LocalDateTime cancelledAt; // Added cancelled timestamp
+    
+    @Lob // For potentially long text, suitable for findings
+    @Column(columnDefinition = "TEXT") // Explicitly define as TEXT for cross-database compatibility
+    private String doctorFindings; // New field for doctor's findings
 
 
     @PrePersist // Automatically set createdAt before persisting
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
+    
+    
 
     // Lombok @Data provides getters and setters
 

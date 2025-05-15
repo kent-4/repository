@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime; // New import
 import java.time.format.DateTimeParseException; // New import
+import java.util.ArrayList;
 import java.util.Comparator; // New import
 import java.util.List;
 import java.util.Map; // New import
@@ -15,6 +16,9 @@ import java.util.EnumSet; // New import
 
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -26,8 +30,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes; // New import
 
+import com.clinic.appointment_system.dto.PatientAppointmentHistoryDTO;
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.DoctorAvailability;
@@ -35,6 +41,7 @@ import com.clinic.appointment_system.model.DoctorScheduleRule; // New import
 import com.clinic.appointment_system.repository.DoctorAvailabilityRepository;
 import com.clinic.appointment_system.service.AppointmentService;
 import com.clinic.appointment_system.service.DoctorService;
+import com.clinic.appointment_system.service.PatientService;
 
 import jakarta.transaction.Transactional;
 
@@ -48,6 +55,11 @@ public class DoctorController {
 
     @Autowired
     private DoctorService doctorService;
+    
+    @Autowired
+    private PatientService patientService;
+    
+    
 
     // Dashboard method remains the same
     @GetMapping("/dashboard")
@@ -76,6 +88,63 @@ public class DoctorController {
         model.addAttribute("doctorName", doctor.getFirstName() + " " + doctor.getLastName());
 
         return "doctor-dashboard";
+    }
+    
+    
+    /**
+     * AJAX endpoint to fetch a specific patient's appointment history.
+     */
+    @GetMapping("/api/patient/{patientId}/history")
+    @ResponseBody // Ensures the response is directly written to the HTTP response body (e.g., as JSON)
+    public ResponseEntity<?> getPatientHistoryApi(@PathVariable Long patientId, Authentication authentication) {
+        // Optional: Verify doctor is authenticated, though API might be secured by Spring Security rules
+        String email = authentication.getName();
+        Doctor currentDoctor = doctorService.findDoctorByEmail(email);
+        if (currentDoctor == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Doctor not authenticated.");
+        }
+
+        // Authorization: Consider if any doctor can see any patient's history within the clinic,
+        // or if there are restrictions (e.g., only patients they've personally seen).
+        // For now, assuming any authenticated doctor can view.
+
+        List<Appointment> appointments = appointmentService.getAppointmentsForPatient(patientId);
+        if (appointments == null) { // Should ideally return empty list, not null
+            return ResponseEntity.ok(new ArrayList<>()); // Return empty list if null
+        }
+
+        List<PatientAppointmentHistoryDTO> historyDTOs = appointments.stream()
+                .map(PatientAppointmentHistoryDTO::new)
+                .collect(Collectors.toList());
+        
+        return ResponseEntity.ok(historyDTOs);
+    }
+    
+    @PostMapping("/appointments/{appointmentId}/findings")
+    public String saveAppointmentFindings(@PathVariable Long appointmentId,
+                                          @RequestParam("findings") String findings,
+                                          Authentication authentication,
+                                          RedirectAttributes redirectAttributes) {
+        try {
+            String email = authentication.getName();
+            Doctor currentDoctor = doctorService.findDoctorByEmail(email);
+            if (currentDoctor == null) {
+                redirectAttributes.addFlashAttribute("errorMessage", "Unable to identify logged-in doctor.");
+                return "redirect:/doctor/dashboard";
+            }
+
+            appointmentService.saveDoctorFindings(appointmentId, findings, currentDoctor);
+            redirectAttributes.addFlashAttribute("successMessage", "Findings saved successfully for appointment ID " + appointmentId + ".");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Error saving findings: " + e.getMessage());
+        } catch (AccessDeniedException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Authorization error: " + e.getMessage());
+        } 
+        catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "An unexpected error occurred while saving findings.");
+            // Log e for debugging: log.error("Error saving findings for appointment {}", appointmentId, e);
+        }
+        return "redirect:/doctor/dashboard";
     }
     
     @PostMapping("/appointments/{id}/no-show")

@@ -1,6 +1,8 @@
 package com.clinic.appointment_system.service;
 
+import com.clinic.appointment_system.dto.AvailableServiceSlotDTO;
 import com.clinic.appointment_system.dto.ServiceAppointmentDTO;
+import com.clinic.appointment_system.model.ClinicSettings;
 import com.clinic.appointment_system.model.ServiceAppointment;
 import com.clinic.appointment_system.repository.ServiceAppointmentRepository;
 
@@ -9,7 +11,12 @@ import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator; // Import Comparator
 import java.util.List;
 import java.util.stream.Collectors; // Import Collectors
@@ -23,6 +30,12 @@ public class ServiceAppointmentService {
 
     @Autowired
     private EmailService emailService;
+    
+    @Autowired
+    private ClinicSettingsService clinicSettingsService; // Inject ClinicSettingsService
+    
+    public static final int MAX_CONCURRENT_SERVICES_PER_SLOT = 3; // Example: Clinic can handle 3 services concurrently per slot
+    public static final int SERVICE_SLOT_DURATION_HOURS = 1; // Assuming 1-hour slots for services
 
     // ... existing methods ...
 
@@ -49,6 +62,48 @@ public class ServiceAppointmentService {
     public List<ServiceAppointmentDTO> getAppointmentsByServiceId(Long serviceId) {
         return serviceAppointmentRepository.findAppointmentsByServiceId(serviceId);
     }
+    
+    
+    public List<AvailableServiceSlotDTO> getAvailableServiceSlotsByDate(LocalDate date) {
+        List<AvailableServiceSlotDTO> availableSlots = new ArrayList<>();
+        LocalDateTime now = LocalDateTime.now();
+        DayOfWeek dayOfWeek = date.getDayOfWeek();
+
+        ClinicSettings clinicHours = clinicSettingsService.getClinicHoursForDay(dayOfWeek);
+
+        if (clinicHours == null || clinicHours.getOpeningTime() == null || clinicHours.getClosingTime() == null) {
+            return availableSlots; 
+        }
+
+        LocalTime slotPointer = clinicHours.getOpeningTime();
+        LocalTime clinicCloseTime = clinicHours.getClosingTime();
+
+        while (slotPointer.isBefore(clinicCloseTime)) {
+            LocalDateTime slotStartDateTime = date.atTime(slotPointer);
+            LocalDateTime slotEndDateTime = slotStartDateTime.plusHours(SERVICE_SLOT_DURATION_HOURS);
+
+            if (slotEndDateTime.toLocalTime().isAfter(clinicCloseTime) && !slotEndDateTime.toLocalTime().equals(clinicCloseTime) ) {
+                 if(clinicCloseTime.equals(date.atTime(clinicCloseTime).toLocalTime())){ 
+                    slotEndDateTime = date.atTime(clinicCloseTime);
+                 } else {
+                    break; 
+                 }
+            }
+             if (slotStartDateTime.isEqual(slotEndDateTime)) break; 
+
+            if (slotStartDateTime.isAfter(now)) {
+                long currentBookingsForSlot = serviceAppointmentRepository.countActiveServicesForSlot(slotStartDateTime);
+                if (currentBookingsForSlot < MAX_CONCURRENT_SERVICES_PER_SLOT) {
+                    int remainingCapacity = MAX_CONCURRENT_SERVICES_PER_SLOT - (int) currentBookingsForSlot; // Calculate remaining capacity
+                    AvailableServiceSlotDTO slotDTO = new AvailableServiceSlotDTO(slotStartDateTime, slotEndDateTime, remainingCapacity); // Pass to DTO
+                    availableSlots.add(slotDTO);
+                }
+            }
+            slotPointer = slotPointer.plusHours(SERVICE_SLOT_DURATION_HOURS);
+        }
+        return availableSlots;
+    }
+
 
     // Method used by old (potentially removed) controller logic
     public List<ServiceAppointmentDTO> getAppointmentsByServiceIdAndStatus(Long serviceId, String status) {

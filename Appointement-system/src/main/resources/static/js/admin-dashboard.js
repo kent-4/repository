@@ -84,43 +84,120 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    function updateStatCards(statusData) {
-        try {
-            const pendingIndex = statusData?.labels?.indexOf('Pending');
-            const doneIndex = statusData?.labels?.indexOf('Done');
-            const total = statusData?.data?.reduce((sum, val) => sum + (val || 0), 0); // Sum safely
+	function updateStatCards(statusData) {
+	        try {
+	            const dataMap = new Map();
+	            if (statusData && statusData.labels && statusData.data) {
+	                statusData.labels.forEach((label, index) => {
+	                    dataMap.set(label, statusData.data[index] || 0);
+	                });
+	            }
 
-            const pendingCount = (pendingIndex !== -1 && pendingIndex !== undefined && statusData?.data) ? statusData.data[pendingIndex] : 'N/A';
-            updateStatCard('pending-count', pendingCount);
+	            const pendingCount = dataMap.get('Pending') || 0;
+	            const doneCount = dataMap.get('Done') || 0;
+	            const missedCount = dataMap.get('Missed') || 0;
+	            const noShowCount = dataMap.get('No Show') || 0;
 
-            let rateText = 'N/A';
-            if (doneIndex !== -1 && doneIndex !== undefined && total > 0 && statusData?.data) {
-                const doneCount = statusData.data[doneIndex];
-                const rate = ((doneCount / total) * 100).toFixed(1);
-                rateText = `${rate}%`;
-            }
-            updateStatCard('completion-rate-value', rateText); // Assumes element with id="completion-rate-value" exists
+	            // Calculate total for completion rate (excluding pending, missed, no show from "successful outcome" consideration for rate)
+	            // Or define total as all non-cancelled bookings. For completion rate, typically it's Done / (Done + Cancelled + NoShow + Missed)
+	            // Or simply Done / (All Booked where outcome is known)
+	            const totalAppointmentsForRate = dataMap.get('Done') + dataMap.get('Cancelled') + dataMap.get('Missed') + dataMap.get('No Show');
 
-        } catch (e) {
-            console.error("Error updating stat cards", e);
-            updateStatCard('pending-count', 'Error');
-            updateStatCard('completion-rate-value', 'Error');
-        }
-    }
 
-    function renderAppointmentStatusChart(chartData) {
-        const ctx = document.getElementById('appointmentStatusChart')?.getContext('2d');
-        if (!ctx || !chartData?.labels || !chartData?.data) {
-             console.warn("Missing data or context for Appointment Status Chart");
-             return;
-        }
-        destroyChart('appointmentStatusChart');
-        chartInstances['appointmentStatusChart'] = new Chart(ctx, { /* ... config from previous step ... */
-            type: 'doughnut',
-            data: { labels: chartData.labels, datasets: [{ label: 'Status', data: chartData.data, backgroundColor: ['rgb(255, 193, 7)', 'rgb(13, 110, 253)', 'rgb(25, 135, 84)', 'rgb(220, 53, 69)'], borderColor: '#fff', borderWidth: 2, hoverOffset: 4 }] },
-            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
-        });
-    }
+	            updateStatCard('pending-count', pendingCount);
+	            updateStatCard('missed-appointments-count', missedCount);
+	            updateStatCard('no-show-appointments-count', noShowCount);
+
+	            let rateText = 'N/A';
+	            if (totalAppointmentsForRate > 0) {
+	                const rate = ((doneCount / totalAppointmentsForRate) * 100);
+	                rateText = isNaN(rate) ? 'N/A' : `${rate.toFixed(1)}%`;
+	            } else if (doneCount > 0) { // If only "Done" appointments exist, rate is 100%
+	                 rateText = '100.0%';
+	            }
+
+
+	            updateStatCard('completion-rate-value', rateText);
+
+	        } catch (e) {
+	            console.error("Error updating stat cards", e);
+	            updateStatCard('pending-count', 'Error');
+	            updateStatCard('completion-rate-value', 'Error');
+	            updateStatCard('missed-appointments-count', 'Error');
+	            updateStatCard('no-show-appointments-count', 'Error');
+	        }
+	    }
+
+		function renderAppointmentStatusChart(chartData) {
+		        const ctx = document.getElementById('appointmentStatusChart')?.getContext('2d');
+		        if (!ctx || !chartData?.labels || !chartData?.data) {
+		            console.warn("Missing data or context for Appointment Status Chart");
+		            const chartContainer = document.getElementById('appointmentStatusChart');
+		            if (chartContainer) chartContainer.innerHTML = '<p class="text-muted text-center">Chart data unavailable.</p>';
+		            return;
+		        }
+		        destroyChart('appointmentStatusChart');
+		        
+		        // Define colors for all expected statuses
+		        const statusColors = {
+		            'Pending': 'rgb(255, 193, 7)',   // Yellow
+		            'Confirmed': 'rgb(13, 110, 253)', // Blue
+		            'Done': 'rgb(25, 135, 84)',      // Green
+		            'Cancelled': 'rgb(220, 53, 69)',  // Red
+		            'Missed': 'rgb(108, 117, 125)',   // Grey (Bootstrap secondary)
+		            'No Show': 'rgb(255, 159, 64)'   // Orange (Bootstrap warning-ish)
+		        };
+
+		        const backgroundColors = chartData.labels.map(label => statusColors[label] || '#cccccc'); // Default color if status not in map
+
+		        chartInstances['appointmentStatusChart'] = new Chart(ctx, {
+		            type: 'doughnut', // or 'pie'
+		            data: {
+		                labels: chartData.labels,
+		                datasets: [{
+		                    label: 'Appointment Status',
+		                    data: chartData.data,
+		                    backgroundColor: backgroundColors,
+		                    borderColor: '#fff',
+		                    borderWidth: 2,
+		                    hoverOffset: 4
+		                }]
+		            },
+		            options: {
+		                responsive: true,
+		                maintainAspectRatio: false,
+		                plugins: {
+		                    legend: {
+		                        position: 'bottom',
+		                        labels: {
+		                            padding: 15,
+		                            boxWidth: 12,
+		                            font: { size: 10 }
+		                        }
+		                    },
+		                    tooltip: {
+		                        callbacks: {
+		                            label: function(context) {
+		                                let label = context.label || '';
+		                                if (label) {
+		                                    label += ': ';
+		                                }
+		                                if (context.parsed !== null) {
+		                                    label += context.parsed;
+		                                }
+		                                const total = context.dataset.data.reduce((sum, current) => sum + current, 0);
+		                                if (total > 0) {
+		                                    const percentage = (context.parsed / total * 100).toFixed(1) + '%';
+		                                    label += ` (${percentage})`;
+		                                }
+		                                return label;
+		                            }
+		                        }
+		                    }
+		                }
+		            }
+		        });
+		    }
 
     function renderAppointmentsPerDayChart(chartData) {
         const ctx = document.getElementById('appointmentsPerDayChart')?.getContext('2d');

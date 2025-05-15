@@ -1,6 +1,7 @@
 // Path: Appointement-system/src/main/java/com/clinic/appointment_system/service/DoctorService.java
 package com.clinic.appointment_system.service;
 
+import com.clinic.appointment_system.dto.DoctorDisplaySlotDTO;
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.DoctorAvailability;
@@ -218,12 +219,11 @@ public class DoctorService {
     // --- End New Methods ---
 
  // --- Refactored Method to Generate Hourly Slots with Capacity ---
-    public List<DoctorAvailability> getDoctorAvailableSlotsByDate(Long doctorId, LocalDate date) {
-        List<DoctorAvailability> availableHourlySlots = new ArrayList<>();
+    public List<DoctorDisplaySlotDTO> getDoctorAvailableSlotsByDate(Long doctorId, LocalDate date) { // Return type changed
+        List<DoctorDisplaySlotDTO> availableHourlySlots = new ArrayList<>(); // Changed to new DTO
         LocalDateTime now = LocalDateTime.now();
         DayOfWeek dayOfWeek = date.getDayOfWeek();
 
-        // 1. Check if the specific date is marked as an off-day (remains the same)
         LocalDateTime startOfDay = date.atStartOfDay();
         LocalDateTime endOfDay = date.plusDays(1).atStartOfDay().minusNanos(1);
         boolean isOffDay = availabilityRepository.findByDoctorDoctorIdAndStartTimestampBetween(doctorId, startOfDay, endOfDay)
@@ -231,19 +231,17 @@ public class DoctorService {
             .anyMatch(DoctorAvailability::isOffDay);
 
         if (isOffDay) {
-            return availableHourlySlots; // Return empty list if it's an off-day
+            return availableHourlySlots; 
         }
 
-        // 2. Find the schedule rule (remains the same)
         Optional<DoctorScheduleRule> ruleOpt = scheduleRuleRepository.findByDoctorDoctorIdAndDayOfWeek(doctorId, dayOfWeek);
 
         if (ruleOpt.isPresent()) {
             DoctorScheduleRule rule = ruleOpt.get();
             LocalTime currentStartTime = rule.getStartTime();
             LocalTime ruleEndTime = rule.getEndTime();
-            Doctor doctor = rule.getDoctor();
+            // Doctor doctor = rule.getDoctor(); // Not directly needed for DTO if only IDs/names are passed
 
-            // 3. Generate hourly slots based on the rule
             while (currentStartTime.isBefore(ruleEndTime)) {
                 LocalTime currentEndTime = currentStartTime.plusHours(1);
                 if (currentEndTime.isAfter(ruleEndTime)) {
@@ -253,36 +251,21 @@ public class DoctorService {
                 LocalDateTime slotStartDateTime = date.atTime(currentStartTime);
                 LocalDateTime slotEndDateTime = date.atTime(currentEndTime);
 
-                // 4. Check if the slot is in the future (remains the same)
                 if (slotStartDateTime.isAfter(now)) {
-
-                    // --- MODIFICATION START: Check booking count against capacity ---
-                    // 5. Count existing non-cancelled appointments for this specific start time
                     long currentBookings = appointmentRepository.countByDoctorDoctorIdAndAppointmentDateExcludingCancelled(doctorId, slotStartDateTime);
-
-                    // 6. Check if the slot has capacity
+                    
                     if (currentBookings < MAX_SLOT_CAPACITY) {
-                         // Create a transient DoctorAvailability object to represent the available slot
-                        DoctorAvailability hourlySlot = new DoctorAvailability();
-                        hourlySlot.setDoctor(doctor);
-                        hourlySlot.setStartTimestamp(slotStartDateTime);
-                        hourlySlot.setEndTimestamp(slotEndDateTime);
-                        hourlySlot.setOffDay(false);
-                        // Optional: You could add remaining capacity to the DTO if needed
-                        // hourlySlot.setRemainingCapacity(MAX_SLOT_CAPACITY - currentBookings); // Would require adding field to DTO
-                        availableHourlySlots.add(hourlySlot);
+                        int remainingCapacity = MAX_SLOT_CAPACITY - (int) currentBookings; // Calculate remaining
+                        // Create and add the new DTO
+                        availableHourlySlots.add(new DoctorDisplaySlotDTO(slotStartDateTime, slotEndDateTime, remainingCapacity));
                     }
-                    // --- MODIFICATION END ---
                 }
-
-                // Move to the next hour (remains the same)
                 currentStartTime = currentEndTime;
                 if (!currentStartTime.isBefore(ruleEndTime)) {
                     break;
                 }
             }
         }
-
         return availableHourlySlots;
     }
     // --- End Refactored Method ---

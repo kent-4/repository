@@ -60,82 +60,78 @@
                     <div class="card-body">
                         <div class="row g-3 mb-4">
      <div class="col-md-6 col-lg-3">
-         <div class="card bg-light">
-             <div class="card-body text-center">
-                 <h5 class="card-title">Pending Appointments</h5>
-                 <p class="card-text fs-3 fw-bold" id="pending-count">[...]</p>
-             </div>
-         </div>
-     </div>
-      <div class="col-md-6 col-lg-3">
-          <div class="card bg-light">
-               <div class="card-body text-center">
-                   <h5 class="card-title">Completion Rate</h5>
-                   <p class="card-text fs-3 fw-bold" id="completion-rate-value">N/A</p> </div>
-           </div>
-      </div>
- </div>
+                                <div class="card bg-light shadow-sm">
+                                    <div class="card-body text-center">
+                                        <h6 class="card-subtitle mb-2 text-muted">Pending Appointments</h6>
+                                        <p class="card-text fs-2 fw-bold" id="pending-count" th:text="${appointmentStatusCount.get('Pending') != null ? appointmentStatusCount.get('Pending') : '0'}">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card bg-light shadow-sm">
+                                    <div class="card-body text-center">
+                                        <h6 class="card-subtitle mb-2 text-muted">Completion Rate</h6>
+                                        <p class="card-text fs-2 fw-bold" id="completion-rate-value" th:text="${#numbers.formatDecimal(completionRate, 1, 1) + '%'}">0.0%</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card bg-light shadow-sm">
+                                    <div class="card-body text-center">
+                                        <h6 class="card-subtitle mb-2 text-muted">Missed Appointments</h6>
+                                        <p class="card-text fs-2 fw-bold" id="missed-appointments-count" th:text="${missedAppointmentCount}">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card bg-light shadow-sm">
+                                    <div class="card-body text-center">
+                                        <h6 class="card-subtitle mb-2 text-muted">No Show Appointments</h6>
+                                        <p class="card-text fs-2 fw-bold" id="no-show-appointments-count" th:text="${noShowAppointmentCount}">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
- <div class="row g-3">
-      <div class="col-lg-6">
-          <div class="card bg-light">
-              <div class="card-body">
-                    <h5 class="card-title mb-3">Appointment Status</h5>
-                    <canvas id="appointmentStatusChart"></canvas>
-              </div>
-          </div>
-      </div>
-       <div class="col-lg-6">
-          <div class="card bg-light">
-              <div class="card-body">
-                    <h5 class="card-title mb-3">Appointments Per Day (Week)</h5>
-                    <canvas id="appointmentsPerDayChart"></canvas>
-              </div>
-          </div>
-      </div>
-      <div class="col-lg-6">
-          <div class="card bg-light mt-3"> <div class="card-body">
-                    <h5 class="card-title mb-3">Doctor Workload</h5>
-                    <canvas id="doctorWorkloadChart"></canvas>
-              </div>
-          </div>
-      </div>
-       <div class="col-lg-6">
-          <div class="card bg-light mt-3"> <div class="card-body">
-                    <h5 class="card-title mb-3">Service Popularity</h5>
-                    <canvas id="servicePopularityChart"></canvas>
-              </div>
-          </div>
-      </div>
-      </div>
-                        <div class="row g-3 mb-4">
-                             <div class="col-md-6 col-lg-3">
-                                 <div class="card bg-light">
-                                     <div class="card-body text-center">
-                                         <h5 class="card-title">Pending Appointments</h5>
-                                         <p class="card-text fs-3 fw-bold" id="pending-count">[...]</p>
-                                     </div>
-                                 </div>
-                             </div>
-                              </div>
-                         <div class="row g-3">
-                              <div class="col-lg-6">
-                                  <div class="card bg-light">
-                                      <div class="card-body">
-                                            <h5 class="card-title mb-3">Appointment Status</h5>
-                                            <canvas id="appointmentStatusChart"></canvas>
-                                      </div>
-                                  </div>
-                              </div>
-                               <div class="col-lg-6">
-                                  <div class="card bg-light">
-                                      <div class="card-body">
-                                            <h5 class="card-title mb-3">Appointments Per Day</h5>
-                                            <canvas id="appointmentsPerDayChart"></canvas>
-                                      </div>
-                                  </div>
-                              </div>
-                              </div>
+                        <div class="row g-3">
+                            <div class="col-lg-6">
+                                <div class="card bg-white shadow-sm">
+                                    <div class="card-body">
+                                        <h5 class="card-title mb-3 text-center">Appointment Status Distribution</h5>
+                                        <canvas id="appointmentStatusChart" style="max-height: 300px;"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="card bg-white shadow-sm">
+                                    <div class="card-body">
+                                        <h5 class="card-title mb-3 text-center">Appointments Per Day (This Week)</h5>
+                                        <canvas id="appointmentsPerDayChart" style="max-height: 300px;"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="card bg-white shadow-sm mt-3">
+                                    <div class="card-body">
+                                        <h5 class="card-title mb-3 text-center">Doctor Workload</h5>
+                                        <canvas id="doctorWorkloadChart" style="max-height: 300px;"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="card bg-white shadow-sm mt-3">
+                                    <div class="card-body">
+                                        <h5 class="card-title mb-3 text-center">Service Popularity</h5>
+                                        <canvas id="servicePopularityChart" style="max-height: 300px;"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    
+
+
+                        
+                         
                     </div>
                 </div>
             </div>

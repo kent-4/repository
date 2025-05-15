@@ -60,3 +60,35 @@
         text-align: center;
     }
 }
+
+.action-button + .action-button {
+    margin-left: 0.25rem; /* Add some space between action buttons if they are siblings */
+}
+
+.findings-modal-body, #patientHistoryModalBody {
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+.table th, .table td {
+    vertical-align: middle;
+}
+
+.history-item {
+    padding: 0.75rem;
+    border-bottom: 1px solid #eee;
+}
+
+.history-item:last-child {
+    border-bottom: none;
+}
+
+.findings-preview-modal {
+    white-space: pre-wrap;
+    font-size: 0.9em;
+    background-color: #f8f9fa;
+    padding: 0.75rem;
+    border: 1px solid #e9ecef;
+    border-radius: 0.25rem;
+    margin-top: 0.5rem;
+}

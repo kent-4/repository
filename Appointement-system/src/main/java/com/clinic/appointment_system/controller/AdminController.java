@@ -88,6 +88,7 @@ public class AdminController {
         // Initial rendering data for specific tabs (using DTOs)
         model.addAttribute("appointments", appointmentDTOs); // Use DTO list
         model.addAttribute("bookedServices", serviceAppointmentDTOs); // Already DTOs
+        
 
         // --- Analytics Data Calculation (can still use full entities here if easier) ---
         // Using appointmentEntities fetched earlier
@@ -96,7 +97,11 @@ public class AdminController {
         appointmentStatusCount.put("Confirmed", (int) appointmentEntities.stream().filter(a -> "Confirmed".equalsIgnoreCase(a.getStatus())).count());
         appointmentStatusCount.put("Done", (int) appointmentEntities.stream().filter(a -> "Done".equalsIgnoreCase(a.getStatus())).count());
         appointmentStatusCount.put("Cancelled", (int) appointmentEntities.stream().filter(a -> "Cancelled".equalsIgnoreCase(a.getStatus())).count()); // Added Cancelled count
+        appointmentStatusCount.put("Missed", (int) adminService.getMissedAppointmentCount());
+        appointmentStatusCount.put("No Show", (int) adminService.getNoShowAppointmentCount());
         model.addAttribute("appointmentStatusCount", appointmentStatusCount);
+        model.addAttribute("missedAppointmentCount", adminService.getMissedAppointmentCount());
+        model.addAttribute("noShowAppointmentCount", adminService.getNoShowAppointmentCount());
 
         double completionRate = calculateCompletionRate(appointmentEntities); // Helper method uses entities
         model.addAttribute("completionRate", completionRate);
@@ -161,6 +166,8 @@ public class AdminController {
         System.out.println("API: Found and mapped " + appointmentDTOs.size() + " appointments."); // Debug log
         return appointmentDTOs; // <-- Return DTO List
     }
+    
+    
 
     // --- API for Dynamic Service Appointment Filtering & Sorting (Returns DTOs) ---
     @GetMapping("/admin/api/service-appointments/filter")
@@ -187,10 +194,17 @@ public class AdminController {
     public Map<String, Object> getAppointmentStatusData() {
         List<Appointment> allAppointments = adminService.getAllAppointments(); // Fetch full entities for calculation
         Map<String, Object> response = new HashMap<>();
-        List<String> labels = List.of("Pending", "Confirmed", "Done", "Cancelled"); // Ensure all statuses
+        
+        // Define all relevant statuses, including new ones
+        List<String> labels = List.of("Pending", "Confirmed", "Done", "Cancelled", "Missed", "No Show"); 
         Map<String, Integer> counts = new HashMap<>();
-        labels.forEach(label -> counts.put(label, 0)); // Initialize counts
-        allAppointments.forEach(a -> counts.merge(a.getStatus(), 1, Integer::sum)); // Count actual statuses
+        labels.forEach(label -> counts.put(label, 0)); // Initialize counts for all labels
+
+        allAppointments.forEach(a -> {
+            if (a.getStatus() != null) {
+                counts.merge(a.getStatus(), 1, Integer::sum);
+            }
+        });
 
         response.put("labels", labels);
         response.put("data", labels.stream().map(l -> counts.getOrDefault(l, 0)).collect(Collectors.toList()));

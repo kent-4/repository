@@ -3,70 +3,250 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Welcome to Our Clinic</title>
-    <link rel="stylesheet" th:href="@{/css/index.css}"> <!-- External CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <title>Welcome to Our Clinic - Quality Healthcare Services</title>
+
+    <meta name="description" content="Our Clinic offers comprehensive healthcare services including expert doctor consultations and various medical tests. Book your appointment online easily and conveniently.">
+    <meta name="keywords" content="clinic, medical services, doctor appointment, healthcare, consultation, ECG, ultrasound, blood test, drug test, online booking, [Your City/Region]">
+    <meta name="author" content="Our Clinic">
+
+    <meta property="og:title" content="Welcome to Our Clinic - Quality Healthcare">
+    <meta property="og:description" content="Easily book appointments for doctor consultations and medical services.">
+    <meta property="og:image" th:content="@{/images/clinic-social-share.jpg}"> <meta property="og:url" th:content="@{/}"> <meta property="og:type" content="website">
+
+    <link rel="icon" th:href="@{/favicon.ico}" type="image/x-icon">
+    <link rel="apple-touch-icon" sizes="180x180" th:href="@{/images/apple-touch-icon.png}"> <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/favicon-32x32.png}"> <link rel="icon" type="image/png" sizes="16x16" th:href="@{/images/favicon-16x16.png}"> <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" th:href="@{/css/index.css}"> <style>
+        
+    </style>
 </head>
 <body>
-    <header class="hero">
-        <div class="container text-center">
-            <h1>Welcome to Our Clinic</h1>
-            <p>Providing quality healthcare services with care and compassion.</p>
-            <a th:href="@{/book-appointment}" class="btn btn-primary">Book an Appointment</a>
+
+    <nav class="navbar navbar-expand-lg site-header sticky-top">
+        <div class="container">
+            <a class="navbar-brand" th:href="@{/}">
+                <img th:src="@{/images/clinic-logo.png}" alt="Clinic Logo" height="35" class="d-inline-block align-text-top me-2" onerror="this.style.display='none'">
+                <span class="clinic-title">Our Clinic</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNavbar">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link active" aria-current="page" th:href="@{/}">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:href="@{/#services}">Services</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:href="@{/#how-to-book}">How to Book</a>
+                    </li>
+                     <li class="nav-item">
+                        <a class="nav-link" th:href="@{/#contact}">Contact Us</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarBookingDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Book Now
+                        </a>
+                        <ul class="dropdown-menu" aria-labelledby="navbarBookingDropdown">
+                            <li><a class="dropdown-item" th:href="@{/book-appointment}">Doctor Appointment</a></li>
+                            <li><a class="dropdown-item" th:href="@{/book-service}">Medical Service</a></li>
+                        </ul>
+                    </li>
+                     <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
+                        <a th:href="@{/request-transaction-report}" class="btn btn-sm btn-outline-primary">Transaction History</a>
+                    </li>
+                     
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <header class="hero-section">
+        <div class="hero-overlay"></div>
+        <div class="container hero-content">
+            <h1 class="display-4 fw-bold mb-3">Expert Care, Close to Home</h1>
+            <p class="lead mb-4">Your health is our priority. Easily book appointments and access our range of medical services online.</p>
+            <div class="d-grid gap-3 d-sm-flex justify-content-sm-center">
+                <a th:href="@{/book-appointment}" class="btn btn-light btn-lg px-4 gap-3"><i class="bi bi-calendar2-plus-fill me-2"></i>Book Doctor Visit</a>
+                <a th:href="@{/book-service}" class="btn btn-outline-light btn-lg px-4"><i class="bi bi-card-checklist me-2"></i>Book Medical Service</a>
+            </div>
         </div>
     </header>
-    
-    <section class="services container my-5">
-        <h2 class="text-center">Our Services</h2>
-        <div class="row text-center">
-            <!-- General Consultation (Requires Doctor) -->
-            <div class="col-md-3">
-                <div class="service-card p-3 border rounded">
-                    <h4>General Consultation</h4>
-                    <p>Expert medical advice for your health concerns.</p>
-                    <a th:href="@{/book-appointment}" class="btn btn-success">Book Now</a>
-                </div>
-            </div>
-            <!-- Other Services (Use General Clinic Hours) -->
-            <div class="col-md-3">
-                <div class="service-card p-3 border rounded">
-                    <h4>Ultrasound</h4>
-                    <p>High-quality imaging for accurate diagnostics.</p>
-                    <a th:href="@{/book-service}" class="btn btn-success">Book Now</a>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="service-card p-3 border rounded">
-                    <h4>ECG</h4>
-                    <p>Comprehensive heart monitoring and analysis.</p>
-                    <a th:href="@{/book-service}" class="btn btn-success">Book Now</a>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="service-card p-3 border rounded">
-                    <h4>Blood Test</h4>
-                    <p>Accurate and quick laboratory results.</p>
-                    <a th:href="@{/book-service}" class="btn btn-success">Book Now</a>
-                </div>
-            </div>
-            <div class="col-md-3 mt-3">
-                <div class="service-card p-3 border rounded">
-                    <h4>Drug Test</h4>
-                    <p>Reliable substance testing services.</p>
-                    <a th:href="@{/book-service}" class="btn btn-success">Book Now</a>
-                </div>
-            </div>
-        </div>
-    </section>
-    
-    <section class="contact container my-5 text-center">
-        <h2>Contact Us</h2>
-        <p>Email: contact@ourclinic.com | Phone: (123) 456-7890</p>
-        <p>Location: 123 Main Street, City, Country</p>
-    </section>
 
-    <footer class="text-center py-3 bg-dark text-light">
-        <p>&copy; 2025 Our Clinic. All Rights Reserved.</p>
+    <main>
+        <section id="services" class="services-section container my-5 py-4 text-center">
+            <h2 class="section-title">Our Medical Services</h2>
+            <p class="section-subtitle">We offer a wide range of medical services to cater to your health needs. Our team is committed to providing you with the highest quality care.</p>
+            <div class="row justify-content-center">
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4 d-flex align-items-stretch">
+                    <div class="service-card p-3 p-lg-4">
+                        <div class="service-icon"><i class="bi bi-person-check-fill"></i></div>
+                        <h4 class="card-title">General Consultation</h4>
+                        <p class="card-text">Comprehensive check-ups, diagnosis, and treatment plans from our experienced general practitioners.</p>
+                        <a th:href="@{/book-appointment}" class="btn btn-sm btn-custom-primary mt-auto">Book Consultation</a>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4 d-flex align-items-stretch">
+                    <div class="service-card p-3 p-lg-4">
+                        <div class="service-icon"><i class="bi bi-camera-reels-fill"></i></div>
+                        <h4 class="card-title">Ultrasound</h4>
+                        <p class="card-text">Advanced imaging services for accurate diagnostics and monitoring various health conditions.</p>
+                        <a th:href="@{/book-service}" class="btn btn-sm btn-custom-primary mt-auto">Book Ultrasound</a>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4 d-flex align-items-stretch">
+                    <div class="service-card p-3 p-lg-4">
+                        <div class="service-icon"><i class="bi bi-graph-up-arrow"></i></div>
+                        <h4 class="card-title">ECG (Electrocardiogram)</h4>
+                        <p class="card-text">Heart activity monitoring to detect cardiac abnormalities and assess overall heart health.</p>
+                        <a th:href="@{/book-service}" class="btn btn-sm btn-custom-primary mt-auto">Book ECG</a>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4 d-flex align-items-stretch">
+                    <div class="service-card p-3 p-lg-4">
+                        <div class="service-icon"><i class="bi bi-droplet-half"></i></div>
+                        <h4 class="card-title">Blood Test</h4>
+                        <p class="card-text">A wide range of blood analyses for routine checks, disease detection, and health monitoring.</p>
+                        <a th:href="@{/book-service}" class="btn btn-sm btn-custom-primary mt-auto">Book Blood Test</a>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4 d-flex align-items-stretch">
+                    <div class="service-card p-3 p-lg-4">
+                        <div class="service-icon"><i class="bi bi-eyedropper"></i></div>
+                        <h4 class="card-title">Drug Test</h4>
+                        <p class="card-text">Confidential and accurate drug screening services for various requirements.</p>
+                        <a th:href="@{/book-service}" class="btn btn-sm btn-custom-primary mt-auto">Book Drug Test</a>
+                    </div>
+                </div>
+                </div>
+        </section>
+
+        <section id="how-to-book" class="container my-5 py-4">
+            <div class="how-to-book-section">
+                <h2 class="section-title text-center">Easy Online Booking in 3 Steps</h2>
+                <p class="section-subtitle text-center">Scheduling your visit with us is quick and straightforward.</p>
+                <div class="row g-4 justify-content-center">
+                    <div class="col-md-4 d-flex align-items-stretch">
+                        <div class="step-card">
+                            <div class="step-icon-wrapper"><i class="bi bi-mouse3-fill"></i></div>
+                            <h5>1. Choose Service or Doctor</h5>
+                            <p>Navigate to "Book Appointment" for a doctor's visit or "Book Medical Service" for specific tests like ECG or Ultrasound.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-stretch">
+                        <div class="step-card">
+                            <div class="step-icon-wrapper"><i class="bi bi-calendar2-check-fill"></i></div>
+                            <h5>2. Select Date & Time</h5>
+                            <p>Pick your preferred doctor (if applicable), then choose an available date and time slot that fits your schedule from our online calendar.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-stretch">
+                        <div class="step-card">
+                            <div class="step-icon-wrapper"><i class="bi bi-person-lines-fill"></i></div>
+                            <h5>3. Provide Details & Confirm</h5>
+                            <p>Fill in your personal information, the reason for your visit, and agree to the privacy policy. Submit your request and wait for our confirmation email.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center mt-5">
+                    <a th:href="@{/book-appointment}" class="btn btn-lg btn-success px-5"><i class="bi bi-calendar-plus-fill me-2"></i>Start Booking Now</a>
+                </div>
+            </div>
+        </section>
+
+        <section id="why-choose-us" class="why-choose-us-section container my-5 py-5 bg-white rounded shadow-sm" style="border: 1px solid var(--clinic-border-color);">
+            <div class="row align-items-center">
+                <div class="col-lg-6 text-center text-lg-start">
+                     <img th:src="@{/images/clinic-staff-friendly.jpg}" alt="Friendly Clinic Staff" class="img-fluid rounded mb-4 mb-lg-0 shadow-sm" onerror="this.style.display='none';">
+                </div>
+                <div class="col-lg-6 ps-lg-5">
+                    <h2 class="section-title mb-3">Dedicated to Your Well-being</h2>
+                    <p class="text-muted mb-4">At Our Clinic, we believe in providing exceptional healthcare with a personal touch. Our team of skilled professionals is here to support your health journey every step of the way.</p>
+                    <ul class="list-unstyled reasons-list">
+                        <li class="mb-3 d-flex align-items-start"><i class="bi bi-patch-check-fill text-success fs-4 me-3"></i><div><strong>Expert Medical Team:</strong> Our doctors and nurses are highly qualified and dedicated to patient care.</div></li>
+                        <li class="mb-3 d-flex align-items-start"><i class="bi bi-displayport-fill text-success fs-4 me-3"></i><div><strong>Modern Facilities:</strong> Equipped with advanced technology for accurate diagnosis and treatment.</div></li>
+                        <li class="mb-3 d-flex align-items-start"><i class="bi bi-person-hearts text-success fs-4 me-3"></i><div><strong>Patient-Centered Approach:</strong> We listen to your concerns and tailor treatments to your individual needs.</div></li>
+                         <li class="mb-3 d-flex align-items-start"><i class="bi bi-calendar-event-fill text-success fs-4 me-3"></i><div><strong>Convenient & Accessible:</strong> Easy online booking and a welcoming clinic environment.</div></li>
+                    </ul>
+                    </div>
+            </div>
+        </section>
+
+
+        <section id="contact" class="contact-section container my-5 py-4">
+             <h2 class="section-title text-center">Visit Us or Get In Touch</h2>
+             <p class="section-subtitle text-center">We are conveniently located and ready to assist you.</p>
+            <div class="row g-4">
+                <div class="col-lg-6 mb-4 mb-lg-0">
+                    <h3 class="h5 mb-3 fw-semibold">Our Clinic</h3>
+                    <div class="contact-details">
+                        <p class="d-flex align-items-start"><i class="bi bi-geo-alt-fill mt-1"></i><span>123 Health St, Wellness City, Metro Manila, Philippines 1234</span></p>
+                        <p class="d-flex align-items-start"><i class="bi bi-telephone-fill mt-1"></i><span>(02) 8888-7777 / +63 917 123 4567</span></p>
+                        <p class="d-flex align-items-start"><i class="bi bi-envelope-fill mt-1"></i><span>contact@ourclinic.ph</span></p>
+                        <p class="d-flex align-items-start"><i class="bi bi-clock-fill mt-1"></i><span>
+                            <strong>Clinic Hours:</strong><br>
+                            Monday - Friday: 8:00 AM - 5:00 PM<br>
+                            Saturday: 9:00 AM - 2:00 PM<br>
+                            Sunday & Holidays: Closed
+                        </span></p>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="map-responsive shadow-sm">
+                        <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3861.0200000000004!2d121.00000000000001!3d14.597000000000002!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMTPCsDM1JzQ5LjIiTiAxMjDCsDAwJzAwLjAiRQ!5e0!3m2!1sen!2sph!4v1620000000000!5m2!1sen!2sph" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Clinic Location Map"></iframe>
+                        </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="page-footer text-center">
+        <div class="container">
+            <p class="mb-1">&copy; <span id="currentYear"></span> Our Clinic. All Rights Reserved.</p>
+            <p class="mb-0">
+                <a th:href="@{/privacy-policy}">Privacy Policy</a> |
+                <a th:href="@{/terms-of-service}">Terms of Service</a> |
+                <a th:href="@{/login}">Admin/Doctor Login</a>
+            </p>
+        </div>
     </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script>
+        // Set current year in footer
+        document.getElementById('currentYear').textContent = new Date().getFullYear();
+
+        // Smooth scroll for anchor links in navbar
+        document.querySelectorAll('#mainNavbar a[href^="/#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                const href = this.getAttribute('href');
+                if (href.startsWith("/#")) { // Only for on-page anchors
+                    e.preventDefault();
+                    const targetId = href.substring(2); // Remove '/#'
+                    const targetElement = document.getElementById(targetId);
+                    if (targetElement) {
+                        // If navbar is sticky, account for its height
+                        const navbarHeight = document.querySelector('.site-header.sticky-top')?.offsetHeight || 0;
+                        const elementPosition = targetElement.getBoundingClientRect().top;
+                        const offsetPosition = elementPosition + window.pageYOffset - navbarHeight;
+
+                        window.scrollTo({
+                            top: offsetPosition,
+                            behavior: "smooth"
+                        });
+                        // Close mobile navbar if open
+                        const navbarToggler = document.querySelector('#mainNavbar .navbar-toggler');
+                        const mainNavbar = document.getElementById('mainNavbar');
+                        if (navbarToggler && mainNavbar.classList.contains('show')) {
+                            new bootstrap.Collapse(mainNavbar).hide();
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+    
 </body>
 </html>

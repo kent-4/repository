@@ -1,11 +1,13 @@
 package com.clinic.appointment_system.service;
 
 import com.clinic.appointment_system.model.Appointment;
+import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.repository.AppointmentRepository;
 
 import jakarta.transaction.Transactional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -73,6 +75,38 @@ public class AppointmentService {
             return appointmentRepository.save(appointment);
         }
         throw new IllegalArgumentException("Appointment not found with ID: " + id);
+    }
+    
+    /**
+     * Saves or updates the doctor's findings for a given appointment.
+     *
+     * @param appointmentId The ID of the appointment.
+     * @param findings The findings text from the doctor.
+     * @param currentDoctor The currently authenticated doctor, for authorization.
+     * @return The updated Appointment object.
+     * @throws IllegalArgumentException if appointment not found.
+     * @throws AccessDeniedException if the doctor is not authorized.
+     * @throws IllegalStateException if findings cannot be added to an appointment with its current status.
+     */
+    @Transactional
+    public Appointment saveDoctorFindings(Long appointmentId, String findings, Doctor currentDoctor) {
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Appointment not found with ID: " + appointmentId));
+
+        // Authorization: Ensure the logged-in doctor is the one assigned to this appointment.
+        if (currentDoctor != null && !appointment.getDoctor().getDoctorId().equals(currentDoctor.getDoctorId())) {
+            throw new AccessDeniedException("You are not authorized to add findings to this appointment.");
+        }
+
+        // Business Rule: Allow findings to be added/edited for 'Confirmed', 'Done', 'Missed', or 'No Show' appointments.
+        // You can adjust these statuses as per your clinic's workflow.
+        String status = appointment.getStatus();
+        if (!("Confirmed".equalsIgnoreCase(status) )) {
+            throw new IllegalStateException("Findings can only be added/edited for Confirmed appointments. Current status: " + status);
+        }
+
+        appointment.setDoctorFindings(findings);
+        return appointmentRepository.save(appointment);
     }
 
     public Optional<Appointment> findById(Long id) {
@@ -159,5 +193,10 @@ public class AppointmentService {
         LocalDateTime startOfDay = date.toLocalDate().atStartOfDay();
         LocalDateTime endOfDay = startOfDay.plusDays(1).minusSeconds(1);
         return appointmentRepository.findWithFilters(startOfDay, endOfDay, doctorId, null);
+    }
+
+ 
+    public List<Appointment> getAppointmentsForPatient(Long patientId) {
+        return appointmentRepository.findByPatientPatientIdOrderByAppointmentDateDesc(patientId);
     }
 }

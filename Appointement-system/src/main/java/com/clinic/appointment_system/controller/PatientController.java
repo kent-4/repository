@@ -3,6 +3,7 @@ package com.clinic.appointment_system.controller;
 
 import com.clinic.appointment_system.model.*;
 import com.clinic.appointment_system.repository.AppointmentRepository;
+import com.clinic.appointment_system.repository.ServiceAppointmentRepository;
 import com.clinic.appointment_system.service.*;
 import jakarta.validation.constraints.NotNull; // Import NotNull
 
@@ -12,8 +13,10 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes; // Import
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException; // Import
 import lombok.Data;
@@ -29,6 +32,10 @@ public class PatientController {
     private final EmailService emailService;
     private final ServiceService serviceService; // Keep for service booking
     private final ServiceAppointmentService serviceAppointmentService; // Keep for service booking
+    @Autowired
+    private ClinicSettingsService clinicSettingsService; // Inject ClinicSettingsService
+    @Autowired
+    private ServiceAppointmentRepository serviceAppointmentRepository;
 	private AppointmentRepository appointmentRepository;
 	 private static final int MAX_SLOT_CAPACITY = 8;
 
@@ -199,89 +206,120 @@ public class PatientController {
 
     @PostMapping("/book-service")
     public String bookService(
-            @ModelAttribute ServiceAppointment serviceAppointment,
+            // @ModelAttribute ServiceAppointment serviceAppointment, // We create it manually now
             @RequestParam("patientFirstName") String firstName,
             @RequestParam("patientLastName") String lastName,
             @RequestParam("patientPhoneNumber") String phoneNumber,
             @RequestParam("patientEmail") String email,
             @RequestParam("selectedServices") List<Long> selectedServiceIds,
-            @RequestParam("appointmentDate") LocalDateTime appointmentDate, // Changed name for clarity
-            RedirectAttributes redirectAttributes) { // Use RedirectAttributes
+            // OLD: @RequestParam("appointmentDate") LocalDateTime appointmentDate,
+            @RequestParam("startTimestamp") String startTimestampStr, // NEW: Receive selected slot start time as String
+            RedirectAttributes redirectAttributes) {
 
-        // Basic validation
-         if (appointmentDate == null || selectedServiceIds == null || selectedServiceIds.isEmpty()) {
-             redirectAttributes.addFlashAttribute("errorMessage", "Please select at least one service and a valid date/time.");
-             // Add patient details back if needed
+        LocalDateTime serviceStartTimestamp;
+        try {
+            serviceStartTimestamp = LocalDateTime.parse(startTimestampStr);
+        } catch (DateTimeParseException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Invalid service time slot selected.");
+            // Add patient details back to form if needed
             return "redirect:/book-service";
         }
 
-        // Check past date
-         if (appointmentDate.isBefore(LocalDateTime.now())) {
+        // Basic validation (selectedServices and patient details)
+        if (selectedServiceIds == null || selectedServiceIds.isEmpty() ||
+            firstName.isBlank() || lastName.isBlank() || phoneNumber.isBlank() || email.isBlank()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Please fill in all patient details and select at least one service.");
+            return "redirect:/book-service";
+        }
+
+        // Check past date for the slot
+        if (serviceStartTimestamp.isBefore(LocalDateTime.now())) {
             redirectAttributes.addFlashAttribute("errorMessage", "Cannot book service appointments in the past.");
-             // Add patient details back if needed
             return "redirect:/book-service";
         }
 
+        // --- VALIDATE AGAINST CLINIC OPERATING HOURS & SLOT CAPACITY ---
+        DayOfWeek selectedDayOfWeek = serviceStartTimestamp.getDayOfWeek();
+        ClinicSettings clinicHoursForDay = clinicSettingsService.getClinicHoursForDay(selectedDayOfWeek);
 
-        // Create patient object
+        if (clinicHoursForDay == null || clinicHoursForDay.getOpeningTime() == null || clinicHoursForDay.getClosingTime() == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "The clinic is closed on the selected day. Please choose another date.");
+            return "redirect:/book-service";
+        }
+
+        LocalTime selectedTime = serviceStartTimestamp.toLocalTime();
+        LocalTime clinicOpeningTime = clinicHoursForDay.getOpeningTime();
+        // Assuming SERVICE_SLOT_DURATION_HOURS = 1 for closing time check
+        LocalTime latestPossibleStartTime = clinicHoursForDay.getClosingTime().minusHours(ServiceAppointmentService.SERVICE_SLOT_DURATION_HOURS);
+
+
+        if (selectedTime.isBefore(clinicOpeningTime) || selectedTime.isAfter(latestPossibleStartTime) ) {
+             DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("hh:mm a");
+             redirectAttributes.addFlashAttribute("errorMessage",
+                 "The selected time slot is outside of clinic operating hours (" +
+                 clinicOpeningTime.format(timeFormatter) + " - " +
+                 clinicHoursForDay.getClosingTime().format(timeFormatter) + ").");
+             return "redirect:/book-service";
+        }
+
+        // Re-check slot capacity at the time of booking
+        long currentBookingsForSlot = serviceAppointmentRepository.countActiveServicesForSlot(serviceStartTimestamp);
+        if (currentBookingsForSlot >= ServiceAppointmentService.MAX_CONCURRENT_SERVICES_PER_SLOT) {
+            redirectAttributes.addFlashAttribute("errorMessage", "The selected service slot is now full. Please select a different time.");
+            return "redirect:/book-service";
+        }
+        // --- END OF VALIDATION ---
+
         Patient patient = new Patient();
         patient.setFirstName(firstName);
         patient.setLastName(lastName);
         patient.setPhoneNumber(phoneNumber);
         patient.setEmail(email);
-
-        // Save or retrieve patient
         Patient savedPatient = patientService.savePatient(patient);
 
-        // Fetch selected services
-        List<Service> selectedServices = serviceService.getAllServices()
+        List<com.clinic.appointment_system.model.Service> selectedServicesList = serviceService.getAllServices()
                 .stream()
                 .filter(service -> selectedServiceIds.contains(service.getId()))
-                .toList(); // Use toList() for immutability
+                .toList();
 
-         if (selectedServices.isEmpty()) {
-             redirectAttributes.addFlashAttribute("errorMessage", "Invalid service selected.");
-              // Add patient details back if needed
-             return "redirect:/book-service";
-        }
-
-
-        serviceAppointment.setPatient(savedPatient);
-        serviceAppointment.setServices(selectedServices);
-        serviceAppointment.setAppointmentDate(appointmentDate);
-        serviceAppointment.setStatus("Pending");
-
-         try {
-            serviceAppointmentService.createServiceAppointment(serviceAppointment);
-        } catch (Exception e) {
-             redirectAttributes.addFlashAttribute("errorMessage", "Error saving service appointment. Please try again.");
-            // Add patient details back if needed
+        if (selectedServicesList.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Invalid service selected.");
             return "redirect:/book-service";
         }
 
+        ServiceAppointment serviceAppointment = new ServiceAppointment(); // Create instance here
+        serviceAppointment.setPatient(savedPatient);
+        serviceAppointment.setServices(selectedServicesList);
+        serviceAppointment.setAppointmentDate(serviceStartTimestamp); // Set the validated start timestamp
+        serviceAppointment.setStatus("Pending");
 
-        // Send confirmation email
-         try {
-            String serviceNames = selectedServices.stream()
-                    .map(Service::getName)
+        try {
+            serviceAppointmentService.createServiceAppointment(serviceAppointment);
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Error saving service appointment. Please try again.");
+            // Consider logging e.getMessage() or e.printStackTrace() for debugging
+            return "redirect:/book-service";
+        }
+
+        // Send confirmation email logic (remains similar)
+        try {
+            String serviceNames = selectedServicesList.stream()
+                    .map(com.clinic.appointment_system.model.Service::getName)
                     .collect(Collectors.joining(", "));
-
-            String subject = "Service Appointment Confirmation";
+            String subject = "Service Appointment Request Received";
             String text = "Dear " + savedPatient.getFirstName() + ",\n\n" +
                     "Your appointment request for the following service(s) has been received:\n" +
                     serviceNames + "\n\n" +
-                    "Date & Time: " + appointmentDate.format(DateTimeFormatter.ofPattern("EEEE, MMMM dd, yyyy 'at' hh:mm a")) + "\n" +
-                    "Status: Pending Confirmation\n\n" +
-                    "Thank you for choosing our clinic.";
-
+                    "Date & Time: " + serviceStartTimestamp.format(DateTimeFormatter.ofPattern("EEEE, MMMM dd, yyyy 'at' hh:mm a")) + "\n" +
+                    "Status: Pending Request\n\n" +
+                    "We will confirm its availability shortly.\nThank you for choosing our clinic.";
             emailService.sendEmail(savedPatient.getEmail(), subject, text);
         } catch (Exception e) {
-             System.err.println("Error sending service confirmation email: " + e.getMessage());
+            System.err.println("Error sending service confirmation email: " + e.getMessage());
         }
 
-
-         redirectAttributes.addFlashAttribute("successMessage", "Your service appointment request has been submitted successfully! Check your email for confirmation.");
-         return "redirect:/booking-confirmation"; // Redirect to a general confirmation page
+        redirectAttributes.addFlashAttribute("successMessage", "Your service appointment request has been submitted successfully! We will notify you once confirmed. Check your email.");
+        return "redirect:/booking-confirmation";
     }
 
     // API to get patient details by email (remains the same)

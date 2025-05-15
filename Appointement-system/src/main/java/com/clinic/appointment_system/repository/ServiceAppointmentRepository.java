@@ -16,6 +16,13 @@ public interface ServiceAppointmentRepository extends JpaRepository<ServiceAppoi
 	
 	// Find service appointments with specific statuses before a given date
     List<ServiceAppointment> findAllByStatusInAndAppointmentDateBefore(List<String> statuses, LocalDateTime cutoffDate);
+    
+    List<ServiceAppointment> findByPatientPatientIdOrderByAppointmentDateDesc(Long patientId);
+    
+    @Query("SELECT COUNT(sa) FROM ServiceAppointment sa WHERE sa.appointmentDate = :slotStartDateTime AND sa.status IN ('Pending', 'Confirmed')")
+    long countActiveServicesForSlot(@Param("slotStartDateTime") LocalDateTime slotStartDateTime);
+
+    List<ServiceAppointment> findByAppointmentDateAndStatusIn(LocalDateTime appointmentDate, List<String> statuses);
 	
 	
 	@Query("SELECT new com.clinic.appointment_system.dto.ServiceAppointmentDTO(" +
