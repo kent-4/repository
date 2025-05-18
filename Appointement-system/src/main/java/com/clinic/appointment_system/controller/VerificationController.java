@@ -23,20 +23,36 @@ public class VerificationController {
             model.addAttribute("message", "Your doctor account has been verified. You can now log in.");
             return "verification-success";
         } else {
-            model.addAttribute("message", "Verification failed. The token may be invalid or expired.");
+            model.addAttribute("message", "Doctor verification failed. The token may be invalid, expired, or the account is already active.");
+            return "verification-failed"; // Consider a more generic failure page or pass specific error
+        }
+    }
+
+    @GetMapping("/verify-staff") // New endpoint for staff
+    public String verifyStaff(@RequestParam("token") String token,
+                              @RequestParam("email") String email,
+                              Model model) {
+        boolean verified = verificationService.verifyStaff(token, email);
+        if (verified) {
+            model.addAttribute("message", "Your staff account has been verified. You can now log in.");
+            return "verification-success";
+        } else {
+            model.addAttribute("message", "Staff verification failed. The token may be invalid, expired, or the account is already active.");
             return "verification-failed";
         }
     }
     
     @GetMapping("/verify-user")
     public String verifyUser(@RequestParam("token") String token, Model model) {
-        boolean verified = verificationService.verifyUser(token);
+        // This might be for patient self-registration if you implement it
+        // Ensure verifyUser in VerificationService uses a proper verification token lookup
+        boolean verified = verificationService.verifyUser(token); 
         
         if (verified) {
             model.addAttribute("message", "Your account has been verified. You can now log in.");
             return "verification-success";
         } else {
-            model.addAttribute("message", "Verification failed. The token may be invalid or expired.");
+            model.addAttribute("message", "Account verification failed. The token may be invalid or expired.");
             return "verification-failed";
         }
     }

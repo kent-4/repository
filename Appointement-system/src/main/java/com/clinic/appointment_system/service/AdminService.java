@@ -5,14 +5,18 @@ import com.clinic.appointment_system.model.ClinicSettings;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.Service;
 import com.clinic.appointment_system.model.ServiceAppointment;
+import com.clinic.appointment_system.model.Staff;
 import com.clinic.appointment_system.model.User;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.server.ResponseStatusException;
 import com.clinic.appointment_system.repository.AppointmentRepository;
+import com.clinic.appointment_system.repository.StaffRepository;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -44,7 +48,11 @@ public class AdminService {
     private ClinicSettingsService clinicSettingsService;
 
     @Autowired
-    private ServiceService serviceService;
+    private ServiceService serviceService; // Renamed from serviceService
+    @Autowired
+    private StaffRepository staffRepository; // New
+    @Autowired
+    private PasswordEncoder passwordEncoder; // For encoding password
     
     
     
@@ -220,42 +228,103 @@ public boolean markAppointmentDone(Long id) {
     return true;
 }
 
-    public boolean addDoctor(@Valid Doctor doctor, String password, BindingResult bindingResult, 
-                           HttpServletRequest request) {
-        if (bindingResult.hasErrors()) {
+@Transactional
+public boolean addDoctor(@Valid Doctor doctor, User userDetails, String plainPassword, BindingResult doctorBindingResult, HttpServletRequest request) {
+    if (doctorBindingResult.hasErrors()) {
+        return false;
+    }
+    if (userService.findByEmail(doctor.getEmail()).isPresent()) {
+        doctorBindingResult.rejectValue("email", "email.exists", "This email address is already registered for the doctor.");
+        return false;
+    }
+    
+    // Save doctor first to get ID
+    doctorService.saveDoctor(doctor); // Assuming doctorRepository is autowired in AdminService or DoctorService handles this
+
+    User user = new User();
+    user.setFirstName(doctor.getFirstName());
+    user.setLastName(doctor.getLastName());
+    user.setEmail(doctor.getEmail());
+    user.setPassword(passwordEncoder.encode(plainPassword)); // Encode password
+    user.setRole("DOCTOR");
+    user.setRelatedId(doctor.getDoctorId()); // Link to Doctor entity
+    user.setEnabled(false); // Require email verification
+    user.setVerificationToken(UUID.randomUUID().toString());
+
+    userService.saveUser(user);
+
+    String verificationUrl = getVerificationUrl(request, user.getVerificationToken(), user.getEmail(), "/verify-doctor");
+    String subject = "Verify your Doctor Account";
+    String text = "Welcome to Our Clinic, Dr. " + doctor.getLastName() + "!\n\nPlease click the following link to verify your doctor account: " + verificationUrl;
+    try {
+        emailService.sendEmail(user.getEmail(), subject, text);
+    } catch (Exception e) {
+        System.err.println("Failed to send verification email to " + user.getEmail() + ": " + e.getMessage());
+        // Consider how to handle this (e.g., log, notify admin)
+    }
+    return true;
+}
+    
+    
+    @Transactional
+    public boolean addStaff(@Valid User staffUserDetails, String plainPassword, BindingResult userBindingResult, HttpServletRequest request) {
+        if (userBindingResult.hasErrors()) {
+            return false; // Validation errors on User object (e.g., blank name/email)
+        }
+
+        if (userService.findByEmail(staffUserDetails.getEmail()).isPresent()) {
+            userBindingResult.rejectValue("email", "email.exists", "This email address is already registered.");
             return false;
         }
 
-        // 1. Save the doctor using DoctorService
-        doctorService.saveDoctor(doctor);
+        // 1. Create and save the User account
+        staffUserDetails.setRole("STAFF");
+        staffUserDetails.setPassword(passwordEncoder.encode(plainPassword)); // Ensure password is encoded
+        staffUserDetails.setEnabled(false); // Staff must verify email
+        staffUserDetails.setVerificationToken(UUID.randomUUID().toString());
+        User savedUserAccount = userService.saveUser(staffUserDetails);
 
-        // 2. Create the user using UserService
-        User user = new User();
-        user.setEmail(doctor.getEmail()); // Use email as username
-        user.setPassword(password); // Password will be encoded in UserService
-        user.setRole("DOCTOR");
-        user.setRelatedId(doctor.getDoctorId()); // Link the doctor
+        // 2. Create the Staff entity and link it to the User account
+        Staff newStaff = new Staff();
+        newStaff.setUserAccount(savedUserAccount);
+        // Set any other Staff-specific details if they exist on the Staff entity
+        // e.g., newStaff.setEmployeeNumber("EMP123");
+        staffRepository.save(newStaff);
 
-        // 3. Generate Verification Token
-        String verificationToken = UUID.randomUUID().toString();
-        user.setVerificationToken(verificationToken);
-        user.setEnabled(false); // Initially disabled
+        // 3. Update User's relatedId with the new Staff ID
+        savedUserAccount.setRelatedId(newStaff.getStaffId());
+        userService.saveUser(savedUserAccount); // Save user again to update relatedId (ensure saveUser handles this well or use a specific update method)
 
-        // 4. Store User in Temporary Storage
-        unverifiedUsers.put(user.getEmail(), user);
-
-        // 5. Send confirmation email (with verification link)
-        String verificationUrl = getVerificationUrl(request, verificationToken, user.getEmail());
-        String subject = "Verify your Doctor Account";
-        String text = "Please click the following link to verify your doctor account: " + verificationUrl;
-        emailService.sendEmail(doctor.getEmail(), subject, text);
-
+        // 4. Send verification email
+        String verificationUrl = getVerificationUrl(request, savedUserAccount.getVerificationToken(), savedUserAccount.getEmail(), "/verify-staff");
+        String subject = "Verify your Staff Account - Our Clinic";
+        String text = "Welcome to the Our Clinic team, " + savedUserAccount.getFirstName() + "!\n\n"
+                    + "Please click the following link to verify your staff account: " + verificationUrl;
+        try {
+            emailService.sendEmail(savedUserAccount.getEmail(), subject, text);
+        } catch (Exception e) {
+            System.err.println("Failed to send verification email to " + savedUserAccount.getEmail() + ": " + e.getMessage());
+            // Optionally: add error to bindingResult or throw a custom exception
+            userBindingResult.reject("email.send.error", "Staff account created, but failed to send verification email. Please contact support.");
+            // Decide if this constitutes a failure of the whole operation
+        }
         return true;
     }
 
-    private String getVerificationUrl(HttpServletRequest request, String token, String email) {
-        String baseUrl = request.getScheme() + "://" + request.getServerName() + ":" + request.getServerPort();
-        return baseUrl + "/verify-doctor?token=" + token + "&email=" + email;
+    private String getVerificationUrl(HttpServletRequest request, String token, String email, String verificationPath) {
+        String scheme = request.getScheme();
+        String serverName = request.getServerName();
+        int serverPort = request.getServerPort();
+        String contextPath = request.getContextPath(); // Usually empty for Spring Boot embedded
+        
+        StringBuilder baseUrl = new StringBuilder();
+        baseUrl.append(scheme).append("://").append(serverName);
+        if ((scheme.equals("http") && serverPort != 80) || (scheme.equals("https") && serverPort != 443)) {
+            baseUrl.append(":").append(serverPort);
+        }
+        baseUrl.append(contextPath); // Add context path if any
+
+        return baseUrl.toString() + verificationPath + "?token=" + token + "&email=" + email;
     }
 
     public boolean addAdmin(@Valid User user, BindingResult bindingResult) {
@@ -266,6 +335,19 @@ public boolean markAppointmentDone(Long id) {
         userService.saveUser(user);
         return true;
     }
+    
+    public List<Staff> getAllStaffEntities() {
+        return staffRepository.findAll();
+    }
+    
+    public User getStaffUserById(Long userId) {
+        User user = userService.getUserById(userId);
+        if (user != null && "STAFF".equals(user.getRole())) {
+            return user;
+        }
+        return null;
+    }
+
 
     public Map<String, User> getUnverifiedUsers() {
         return unverifiedUsers;

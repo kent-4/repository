@@ -1,16 +1,5 @@
 package com.clinic.appointment_system.service;
 
-import com.clinic.appointment_system.dto.AvailableServiceSlotDTO;
-import com.clinic.appointment_system.dto.ServiceAppointmentDTO;
-import com.clinic.appointment_system.model.ClinicSettings;
-import com.clinic.appointment_system.model.ServiceAppointment;
-import com.clinic.appointment_system.repository.ServiceAppointmentRepository;
-
-import jakarta.transaction.Transactional;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -19,8 +8,32 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator; // Import Comparator
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors; // Import Collectors
 import java.util.stream.Stream; // Import Stream
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+
+import com.clinic.appointment_system.dto.AvailableServiceSlotDTO;
+import com.clinic.appointment_system.dto.ParameterInputDTO;
+import com.clinic.appointment_system.dto.ServiceAppointmentDTO;
+import com.clinic.appointment_system.dto.ServiceResultInputDTO;
+import com.clinic.appointment_system.model.ClinicSettings;
+import com.clinic.appointment_system.model.ResultInterpretationFlag;
+import com.clinic.appointment_system.model.ServiceAppointment;
+import com.clinic.appointment_system.model.ServiceResult;
+import com.clinic.appointment_system.model.ServiceResultParameter;
+import com.clinic.appointment_system.model.Staff;
+import com.clinic.appointment_system.model.User;
+import com.clinic.appointment_system.repository.ServiceAppointmentRepository;
+import com.clinic.appointment_system.repository.ServiceResultRepository;
+import com.clinic.appointment_system.repository.StaffRepository;
+import com.clinic.appointment_system.repository.UserRepository;
+
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.transaction.Transactional;
 
 @Service
 public class ServiceAppointmentService {
@@ -34,33 +47,42 @@ public class ServiceAppointmentService {
     @Autowired
     private ClinicSettingsService clinicSettingsService; // Inject ClinicSettingsService
     
+    @Autowired
+    private UserRepository userRepository;
+    
+    @Autowired
+    private StaffRepository staffRepository;
+    
+    @Autowired private ServiceResultRepository serviceResultRepository;
+    
     public static final int MAX_CONCURRENT_SERVICES_PER_SLOT = 3; // Example: Clinic can handle 3 services concurrently per slot
     public static final int SERVICE_SLOT_DURATION_HOURS = 1; // Assuming 1-hour slots for services
 
-    // ... existing methods ...
+    
 
-    public List<ServiceAppointmentDTO> getAllServiceAppointments() {
-        return serviceAppointmentRepository.findAllServiceAppointments();
-    }
-
-    public List<ServiceAppointmentDTO> getPendingServiceAppointments() {
-        return serviceAppointmentRepository.findServiceAppointmentsByStatus("Pending");
-    }
-
-    public List<ServiceAppointmentDTO> getConfirmedServiceAppointments() {
-        return serviceAppointmentRepository.findServiceAppointmentsByStatus("Confirmed");
-    }
-
-     public List<ServiceAppointmentDTO> getCancelledServiceAppointments() { // Added Cancelled
-        return serviceAppointmentRepository.findServiceAppointmentsByStatus("Cancelled");
-    }
-
-    public List<ServiceAppointmentDTO> getDoneServiceAppointments() {
-        return serviceAppointmentRepository.findServiceAppointmentsByStatus("Done");
+    public List<ServiceAppointmentDTO> getAppointmentsByServiceIdAndStatus(Long serviceId, String status) {
+        List<ServiceAppointment> entities = serviceAppointmentRepository.findServiceAppointmentEntitiesByServiceIdAndStatus(serviceId, status);
+        return entities.stream().map(this::mapToDTO).collect(Collectors.toList());
     }
 
     public List<ServiceAppointmentDTO> getAppointmentsByServiceId(Long serviceId) {
-        return serviceAppointmentRepository.findAppointmentsByServiceId(serviceId);
+        List<ServiceAppointment> entities = serviceAppointmentRepository.findServiceAppointmentEntitiesByServiceId(serviceId);
+        return entities.stream().map(this::mapToDTO).collect(Collectors.toList());
+    }
+    
+    public List<ServiceAppointmentDTO> getServiceAppointmentsByStatus(String status) {
+        List<ServiceAppointment> entities = serviceAppointmentRepository.findServiceAppointmentEntitiesByStatus(status);
+         return entities.stream().map(this::mapToDTO).collect(Collectors.toList());
+    }
+
+    // This method in your service was already good if mapToDTO is correct
+    // but the repository method it calls has been changed.
+    public List<ServiceAppointmentDTO> getAllServiceAppointments() {
+        List<ServiceAppointment> entities = serviceAppointmentRepository.findAllServiceAppointmentEntitiesWithDetails();
+        return entities.stream()
+                .map(this::mapToDTO)
+                .sorted(Comparator.comparing(ServiceAppointmentDTO::getAppointmentDate, Comparator.nullsLast(Comparator.reverseOrder()))) 
+                .collect(Collectors.toList());
     }
     
     
@@ -105,25 +127,15 @@ public class ServiceAppointmentService {
     }
 
 
-    // Method used by old (potentially removed) controller logic
-    public List<ServiceAppointmentDTO> getAppointmentsByServiceIdAndStatus(Long serviceId, String status) {
-        if (serviceId != null && status != null && !status.isEmpty()) {
-            return serviceAppointmentRepository.findServiceAppointmentsByServiceIdAndStatus(serviceId, status);
-        } else if (serviceId != null) {
-            return serviceAppointmentRepository.findAppointmentsByServiceId(serviceId);
-        } else if (status != null && !status.isEmpty()) {
-            return serviceAppointmentRepository.findServiceAppointmentsByStatus(status);
-        } else {
-            return serviceAppointmentRepository.findAllServiceAppointments();
-        }
-    }
-
-
+    
     public ServiceAppointment createServiceAppointment(ServiceAppointment serviceAppointment) {
         ServiceAppointment createdAppointment = serviceAppointmentRepository.save(serviceAppointment);
         // Consider sending email upon creation as well?
         return createdAppointment;
     }
+
+
+   
 
     public ServiceAppointment getServiceAppointmentById(Long id) {
         // Prefer findById for Optional handling
@@ -232,34 +244,32 @@ public class ServiceAppointmentService {
 
     // --- Implementation for findFilteredAndSorted ---
     public List<ServiceAppointmentDTO> findFilteredAndSorted(Long serviceId, String status, String sort) {
-        // 1. Fetch baseline data (already DTOs)
-        List<ServiceAppointmentDTO> appointments;
-        // Use more specific queries if possible, otherwise fetch all and filter
-        // This is inefficient for large datasets but works for now.
-        // A better approach uses Specifications or Querydsl in the repository.
-        appointments = serviceAppointmentRepository.findAllServiceAppointments();
+        List<ServiceAppointment> entities;
+        // This is a simplified fetch. Ideally, use Specifications or Querydsl for DB-level filtering.
+        entities = serviceAppointmentRepository.findAll(); 
 
-        // 2. Apply Filtering
-        Stream<ServiceAppointmentDTO> stream = appointments.stream();
+        Stream<ServiceAppointment> stream = entities.stream();
 
         if (serviceId != null) {
-            stream = stream.filter(dto -> dto.getServiceId() != null && dto.getServiceId().equals(serviceId));
+            stream = stream.filter(sa -> sa.getServices().stream().anyMatch(s -> s.getId().equals(serviceId)));
         }
         if (status != null && !status.isEmpty()) {
-            stream = stream.filter(dto -> status.equalsIgnoreCase(dto.getStatus()));
+            stream = stream.filter(sa -> status.equalsIgnoreCase(sa.getStatus()));
         }
+        
+        // Map to DTO *after* filtering entities as much as possible
+        List<ServiceAppointmentDTO> dtos = stream.map(this::mapToDTO).collect(Collectors.toList());
 
-        // 3. Apply Sorting
+        // Sort DTOs
         Comparator<ServiceAppointmentDTO> comparator;
         if ("oldest".equalsIgnoreCase(sort)) {
             comparator = Comparator.comparing(ServiceAppointmentDTO::getAppointmentDate, Comparator.nullsLast(Comparator.naturalOrder()));
         } else { // Default to newest
             comparator = Comparator.comparing(ServiceAppointmentDTO::getAppointmentDate, Comparator.nullsLast(Comparator.reverseOrder()));
         }
-        stream = stream.sorted(comparator);
+        dtos.sort(comparator);
 
-        // 4. Collect results
-        return stream.collect(Collectors.toList());
+        return dtos;
     }
     
     @Transactional // Add if not present
@@ -282,6 +292,294 @@ public class ServiceAppointmentService {
 
         // No email typically needed for No Show
         return appointment;
+    }
+    
+    private ServiceAppointmentDTO mapToDTO(ServiceAppointment sa) {
+        String concatenatedServiceNames = "N/A";
+        Long primaryServiceId = null;
+        if (sa.getServices() != null && !sa.getServices().isEmpty()) {
+            concatenatedServiceNames = sa.getServices().stream()
+                                         .map(com.clinic.appointment_system.model.Service::getName)
+                                         .collect(Collectors.joining(", "));
+            primaryServiceId = sa.getServices().get(0).getId();
+        }
+
+        boolean hasResults = sa.getResult() != null && // Check if ServiceResult object exists
+                             ( (sa.getResult().getOverallSummaryOrInterpretation() != null && !sa.getResult().getOverallSummaryOrInterpretation().trim().isEmpty()) ||
+                               (sa.getResult().getParameters() != null && !sa.getResult().getParameters().isEmpty()) );
+
+
+        return new ServiceAppointmentDTO(
+            sa.getId(),
+            sa.getPatient() != null ? sa.getPatient().getFirstName() : "",
+            sa.getPatient() != null ? sa.getPatient().getLastName() : "",
+            sa.getPatient() != null ? sa.getPatient().getEmail() : "",
+            concatenatedServiceNames,
+            primaryServiceId,
+            sa.getAppointmentDate(),
+            sa.getStatus(),
+            sa.getAssignedStaff(), // Pass the User object
+            hasResults
+        );
+    }
+    
+    // Modified to map entities to DTOs here for better control
+    public List<ServiceAppointmentDTO> getAllServiceAppointmentsPopulated() {
+        return serviceAppointmentRepository.findAll().stream()
+                .map(this::mapToDTO)
+                .sorted(Comparator.comparing(ServiceAppointmentDTO::getAppointmentDate, Comparator.nullsLast(Comparator.reverseOrder()))) // Example sort
+                .collect(Collectors.toList());
+    }
+    
+    public List<ServiceAppointmentDTO> getServiceAppointmentsForStaff(Long staffUserId) {
+        List<ServiceAppointment> appointments = serviceAppointmentRepository.findByAssignedStaffId(staffUserId);
+        return appointments.stream()
+                .map(this::mapToDTO)
+                .sorted(Comparator.comparing(ServiceAppointmentDTO::getAppointmentDate, Comparator.nullsLast(Comparator.naturalOrder())))
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public ServiceAppointment assignStaffToServiceAppointment(Long appointmentId, Long staffUserId) {
+        ServiceAppointment appointment = serviceAppointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new RuntimeException("Service Appointment not found with ID: " + appointmentId));
+        
+        User staffUser = userRepository.findById(staffUserId)
+                .orElseThrow(() -> new RuntimeException("Staff user not found with ID: " + staffUserId));
+
+        if (!"STAFF".equals(staffUser.getRole())) {
+            throw new IllegalArgumentException("Selected user is not a staff member.");
+        }
+        if (!staffUser.isEnabled()){
+            throw new IllegalArgumentException("Selected staff member account is not enabled.");
+        }
+
+        appointment.setAssignedStaff(staffUser);
+        return serviceAppointmentRepository.save(appointment);
+    }
+    
+    @Transactional
+    public ServiceAppointment confirmServiceAppointmentByStaff(Long appointmentId, User performingStaffUser) {
+        ServiceAppointment appointment = serviceAppointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new RuntimeException("Service Appointment not found: " + appointmentId));
+
+        // Authorization Check:
+        // 1. Is the staff member directly assigned?
+        boolean isAssigned = appointment.getAssignedStaff() != null && appointment.getAssignedStaff().getId().equals(performingStaffUser.getId());
+        
+        // 2. If not directly assigned, are they qualified for AT LEAST ONE of the services in this appointment?
+        boolean isQualified = false;
+        if (!isAssigned) {
+            Staff staffProfile = staffRepository.findByUserAccountId(performingStaffUser.getId())
+                .orElseThrow(() -> new SecurityException("Staff profile not found for user.")); // Or handle differently
+            
+            Set<Long> qualifiedServiceIds = staffProfile.getQualifiedServices().stream()
+                                            .map(com.clinic.appointment_system.model.Service::getId)
+                                            .collect(Collectors.toSet());
+            
+            isQualified = appointment.getServices().stream()
+                            .anyMatch(serviceInAppointment -> qualifiedServiceIds.contains(serviceInAppointment.getId()));
+        }
+
+        if (!isAssigned && !isQualified) {
+            throw new SecurityException("Staff member is not authorized to manage this service appointment. Not assigned or not qualified for the service type(s).");
+        }
+
+        if (!"Pending".equalsIgnoreCase(appointment.getStatus())) {
+            throw new IllegalStateException("Only Pending service appointments can be confirmed. Current status: " + appointment.getStatus());
+        }
+        appointment.setStatus("Confirmed");
+        // ... (send email, etc.) ...
+        return serviceAppointmentRepository.save(appointment);
+    }
+
+
+ // Method to get Service Appointments that are Pending or Confirmed,
+    // for which the given staff member is qualified, and that are not yet assigned OR assigned to this staff member.
+    // This helps staff see what they can work on or are already assigned.
+    public List<ServiceAppointmentDTO> getActionableServiceAppointmentsForStaff(User staffUser) {
+        Staff staffProfile = staffRepository.findByUserAccountId(staffUser.getId())
+            .orElseThrow(() -> new RuntimeException("Staff profile not found for user: " + staffUser.getEmail()));
+        
+        Set<Long> qualifiedServiceIds = staffProfile.getQualifiedServices().stream()
+                                        .map(com.clinic.appointment_system.model.Service::getId)
+                                        .collect(Collectors.toSet());
+
+        if (qualifiedServiceIds.isEmpty()) {
+            return new ArrayList<>(); // Staff not qualified for any service
+        }
+
+        return serviceAppointmentRepository.findAll().stream()
+            .filter(sa -> "Pending".equalsIgnoreCase(sa.getStatus()) || "Confirmed".equalsIgnoreCase(sa.getStatus())) // Actionable statuses
+            .filter(sa -> sa.getAssignedStaff() == null || sa.getAssignedStaff().getId().equals(staffUser.getId())) // Unassigned OR assigned to current staff
+            .filter(sa -> { // Staff must be qualified for at least one service in the appointment
+                if (sa.getServices() == null || sa.getServices().isEmpty()) return false;
+                return sa.getServices().stream().anyMatch(s -> qualifiedServiceIds.contains(s.getId()));
+            })
+            .map(this::mapToDTO) // Assuming mapToDTO populates all necessary DTO fields
+            .sorted(Comparator.comparing(ServiceAppointmentDTO::getAppointmentDate, Comparator.nullsLast(Comparator.naturalOrder())))
+            .collect(Collectors.toList());
+    }
+
+
+    @Transactional
+    public ServiceAppointment completeAndAssignStaffOnCompletion(Long appointmentId, User completingStaff, String notes) {
+        ServiceAppointment appointment = serviceAppointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new RuntimeException("Service Appointment not found with ID: " + appointmentId));
+
+        if (!"STAFF".equals(completingStaff.getRole())) {
+            throw new SecurityException("User performing action is not staff.");
+        }
+
+        // Authorization: Check if the staff member is qualified for the service(s)
+        Staff staffProfile = staffRepository.findByUserAccountId(completingStaff.getId())
+                .orElseThrow(() -> new SecurityException("Staff profile not found for user: " + completingStaff.getEmail()));
+
+        Set<Long> staffQualifiedServiceIds = staffProfile.getQualifiedServices().stream()
+                                             .map(com.clinic.appointment_system.model.Service::getId)
+                                             .collect(Collectors.toSet());
+
+        boolean isQualified = appointment.getServices().stream()
+                                .allMatch(serviceInAppointment -> staffQualifiedServiceIds.contains(serviceInAppointment.getId()));
+        // Changed to allMatch - staff should be qualified for ALL services in the appointment bundle they are completing.
+
+        if (!isQualified) {
+            String serviceNamesInAppointment = appointment.getServices().stream()
+                .map(com.clinic.appointment_system.model.Service::getName)
+                .collect(Collectors.joining(", "));
+            throw new SecurityException("Staff member " + completingStaff.getEmail() +
+                                        " is not qualified for all services (" + serviceNamesInAppointment + 
+                                        ") in this appointment (ID: " + appointmentId + ").");
+        }
+
+        // Check current status of the appointment
+        if (!("Pending".equalsIgnoreCase(appointment.getStatus()) || "Confirmed".equalsIgnoreCase(appointment.getStatus()))) {
+            throw new IllegalStateException("Service Appointment (ID: " + appointmentId +
+                                            ") cannot be marked as 'Done' from its current status: " + appointment.getStatus() +
+                                            ". It must be 'Pending' or 'Confirmed'.");
+        }
+
+        appointment.setAssignedStaff(completingStaff);
+        appointment.setStatus("Done");
+        // If you add a 'completedAt' timestamp field to ServiceAppointment:
+        // appointment.setCompletedAt(LocalDateTime.now()); 
+
+        ServiceAppointment savedAppointment = serviceAppointmentRepository.save(appointment);
+        
+        // Optional: Send completion email to patient
+        try {
+            if (appointment.getPatient() != null && appointment.getPatient().getEmail() != null) {
+                String subject = "Your Service Appointment is Completed";
+                String serviceNames = appointment.getServices().stream().map(com.clinic.appointment_system.model.Service::getName).collect(Collectors.joining(", "));
+                String text = "Dear " + appointment.getPatient().getFirstName() + ",\n\n" +
+                              "Your service appointment for: " + serviceNames + "\n" +
+                              "Scheduled on: " + appointment.getAppointmentDate().format(DateTimeFormatter.ofPattern("MMM dd, yyyy 'at' HH:mm")) + "\n" +
+                              "has been completed by our staff, " + completingStaff.getFirstName() + " " + completingStaff.getLastName() + ".\n\n" +
+                              (notes != null && !notes.trim().isEmpty() ? "Notes from staff: " + notes + "\n\n" : "") +
+                              "Thank you for choosing Our Clinic.";
+                emailService.sendEmail(appointment.getPatient().getEmail(), subject, text);
+            }
+        } catch (Exception e) {
+             System.err.println("Failed to send service completion email for service appointment " + appointmentId + ": " + e.getMessage());
+        }
+
+        return savedAppointment;
+    }
+    
+    public List<ServiceAppointment> getServiceAppointmentsForPatient(Long patientId) {
+        // Assuming patientId is on the ServiceAppointment -> Patient relation
+        // If your repository doesn't have this, you might need a custom query
+        // or fetch all and filter (less efficient for large data).
+        // For now, assuming a method in the repository:
+        return serviceAppointmentRepository.findByPatientPatientIdOrderByAppointmentDateDesc(patientId);
+    }
+    
+    @Transactional
+    public ServiceResult saveDetailedServiceResult(Long appointmentId, User completingStaff, ServiceResultInputDTO resultInput) {
+        ServiceAppointment appointment = serviceAppointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new EntityNotFoundException("Service Appointment not found with ID: " + appointmentId));
+
+        if (!"STAFF".equals(completingStaff.getRole())) {
+            throw new AccessDeniedException("User performing action is not authorized staff.");
+        }
+
+        Staff staffProfile = staffRepository.findByUserAccountId(completingStaff.getId())
+                .orElseThrow(() -> new AccessDeniedException("Staff profile not found for user: " + completingStaff.getEmail()));
+
+        Set<Long> staffQualifiedServiceIds = staffProfile.getQualifiedServices().stream()
+                                             .map(com.clinic.appointment_system.model.Service::getId)
+                                             .collect(Collectors.toSet());
+
+        boolean isQualifiedForAllServicesInAppointment = appointment.getServices().stream()
+                                    .allMatch(serviceInAppointment -> staffQualifiedServiceIds.contains(serviceInAppointment.getId()));
+
+        if (!isQualifiedForAllServicesInAppointment) {
+            String serviceNamesInAppointment = appointment.getServices().stream()
+                .map(com.clinic.appointment_system.model.Service::getName)
+                .collect(Collectors.joining(", "));
+            throw new AccessDeniedException("Staff member " + completingStaff.getEmail() +
+                                            " is not qualified for all services (" + serviceNamesInAppointment +
+                                            ") in this appointment (ID: " + appointmentId + ").");
+        }
+
+        if (!("Pending".equalsIgnoreCase(appointment.getStatus()) || "Confirmed".equalsIgnoreCase(appointment.getStatus()))) {
+            throw new IllegalStateException("Service Appointment (ID: " + appointmentId +
+                                            ") cannot be marked as 'Done' or have results submitted from its current status: " + appointment.getStatus() +
+                                            ". It must be 'Pending' or 'Confirmed'.");
+        }
+        
+        // Check if a result already exists, if so, update it (or decide on your policy for updates)
+        ServiceResult serviceResult = appointment.getResult();
+        if (serviceResult == null) {
+            serviceResult = new ServiceResult();
+            serviceResult.setServiceAppointment(appointment);
+        }
+        
+        serviceResult.setEnteredByStaff(completingStaff);
+        serviceResult.setResultEntryTimestamp(LocalDateTime.now()); // Always update/set timestamp
+        serviceResult.setOverallSummaryOrInterpretation(resultInput.getOverallSummaryOrInterpretation());
+        serviceResult.setSpecimenCollectionTimestamp(resultInput.getSpecimenCollectionTimestamp()); // Will be null if not provided
+        serviceResult.setTestPanelType(resultInput.getTestPanelType()); // For Drug Test
+        serviceResult.setExamType(resultInput.getExamType());           // For Ultrasound
+        serviceResult.setExternalReportUrl(resultInput.getExternalReportUrl());
+        serviceResult.setAttachmentDescription(resultInput.getAttachmentDescription());
+
+        // Clear existing parameters before adding new ones to avoid duplicates if updating
+        serviceResult.getParameters().clear(); 
+        if (resultInput.getParameters() != null) {
+            for (ParameterInputDTO paramDTO : resultInput.getParameters()) {
+                ServiceResultParameter parameter = new ServiceResultParameter();
+                parameter.setParameterName(paramDTO.getParameterName());
+                parameter.setValueString(paramDTO.getValueString());
+                parameter.setValueNumeric(paramDTO.getValueNumeric());
+                parameter.setValueBoolean(paramDTO.getValueBoolean());
+                parameter.setUnit(paramDTO.getUnit());
+                parameter.setReferenceRange(paramDTO.getReferenceRange());
+                if (paramDTO.getInterpretationFlag() != null && !paramDTO.getInterpretationFlag().trim().isEmpty()) {
+                    try {
+                        parameter.setInterpretationFlag(ResultInterpretationFlag.valueOf(paramDTO.getInterpretationFlag().toUpperCase()));
+                    } catch (IllegalArgumentException e) {
+                        System.err.println("Invalid interpretation flag: " + paramDTO.getInterpretationFlag() + " for parameter " + paramDTO.getParameterName());
+                        // Optionally set a default or leave null
+                    }
+                }
+                parameter.setDisplayOrder(paramDTO.getDisplayOrder());
+                serviceResult.addParameter(parameter); // This sets the bidirectional link
+            }
+        }
+
+        ServiceResult savedResult = serviceResultRepository.save(serviceResult); // Save the result (and its parameters due to cascade)
+
+        appointment.setResult(savedResult); // Link result to appointment
+        appointment.setAssignedStaff(completingStaff);
+        appointment.setStatus("Done");
+        // if appointment has completedAt field: appointment.setCompletedAt(LocalDateTime.now());
+        serviceAppointmentRepository.save(appointment);
+
+        // Optional: Send completion email
+        // ... (email logic as before, can now include a note that results are available)
+
+        return savedResult;
     }
 
 }

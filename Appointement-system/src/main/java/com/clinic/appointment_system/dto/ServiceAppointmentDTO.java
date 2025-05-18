@@ -1,47 +1,69 @@
+// File: Appointement-system/src/main/java/com/clinic/appointment_system/dto/ServiceAppointmentDTO.java
 package com.clinic.appointment_system.dto;
 
 import java.time.LocalDateTime;
-// Lombok can be added here if desired: import lombok.*;
 
-// @Data
-// @NoArgsConstructor
-// @AllArgsConstructor // If using constructor below
+import com.clinic.appointment_system.model.User;
+// Remove import for Collectors if not used directly here
+
 public class ServiceAppointmentDTO {
     private Long id;
     private String patientFirstName;
     private String patientLastName;
-    private String patientEmail; // Currently in DTO, but not shown in the admin table (could be removed or kept)
-    private String serviceName; // Assuming this holds the relevant service name(s)
-    private Long serviceId; // Currently in DTO, potentially useful for filtering but not shown directly
+    private String patientEmail; // Keep for patient identification
+    private String serviceName;  // Represents the concatenated names of services in the appointment
+    private Long primaryServiceId; // ID of the first service, or a representative one
     private LocalDateTime appointmentDate;
     private String status;
+    private Long assignedStaffUserId;
+    private String assignedStaffName;
+    private boolean hasDetailedResults; // New field to indicate if results are present via ServiceResult
+    private String resultSummarySnippet;
 
-    // Keep or remove default constructor based on whether you add Lombok/other constructors
     public ServiceAppointmentDTO() {}
 
-    // Constructor used by the repository query
-     public ServiceAppointmentDTO(Long id, String patientFirstName, String patientLastName,String patientEmail,
-                                String serviceName, Long serviceId,
-                                LocalDateTime appointmentDate, String status) {
-         this.id = id;
-         this.patientFirstName = patientFirstName;
-         this.patientLastName = patientLastName;
-         this.patientEmail = patientEmail; // Keep if useful, otherwise remove
-         this.serviceName = serviceName; // Ensure this correctly represents the service(s)
-         this.serviceId = serviceId; // Keep if useful
-         this.appointmentDate = appointmentDate;
-         this.status = status;
-     }
+    // Constructor for basic info from entity (used by mapToDTO)
+    public ServiceAppointmentDTO(Long id, String patientFirstName, String patientLastName, String patientEmail,
+                                 String serviceName, Long primaryServiceId,
+                                 LocalDateTime appointmentDate, String status,
+                                 User assignedStaff, // Pass the User object to get ID and Name
+                                 boolean hasResults) {
+        this.id = id;
+        this.patientFirstName = patientFirstName;
+        this.patientLastName = patientLastName;
+        this.patientEmail = patientEmail;
+        this.serviceName = serviceName;
+        this.primaryServiceId = primaryServiceId;
+        this.appointmentDate = appointmentDate;
+        this.status = status;
+        if (assignedStaff != null) {
+            this.assignedStaffUserId = assignedStaff.getId();
+            this.assignedStaffName = (assignedStaff.getFirstName() + " " + assignedStaff.getLastName()).trim();
+        } else {
+            this.assignedStaffUserId = null;
+            this.assignedStaffName = "Not Assigned";
+        }
+        this.hasDetailedResults = hasResults;
+    }
 
-     // --- Getters and Setters ---
-     // (Manually written currently, can be replaced by Lombok @Data)
 
-     // Combine first/last name for easier use in table? Optional.
-     public String getPatientFullName() {
-        return (this.patientFirstName != null ? this.patientFirstName : "")
-             + " " + (this.patientLastName != null ? this.patientLastName : "");
-     }
+    public String getResultSummarySnippet() {
+		return resultSummarySnippet;
+	}
 
+	public void setResultSummarySnippet(String resultSummarySnippet) {
+		this.resultSummarySnippet = resultSummarySnippet;
+	}
+
+	public boolean isHasDetailedResults() {
+		return hasDetailedResults;
+	}
+
+	public void setHasDetailedResults(boolean hasDetailedResults) {
+		this.hasDetailedResults = hasDetailedResults;
+	}
+
+	// Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getPatientFirstName() { return patientFirstName; }
@@ -52,10 +74,20 @@ public class ServiceAppointmentDTO {
     public void setPatientEmail(String patientEmail) { this.patientEmail = patientEmail; }
     public String getServiceName() { return serviceName; }
     public void setServiceName(String serviceName) { this.serviceName = serviceName; }
-    public Long getServiceId() { return serviceId; }
-    public void setServiceId(Long serviceId) { this.serviceId = serviceId; }
+    public Long getPrimaryServiceId() { return primaryServiceId; } // Renamed for clarity
+    public void setPrimaryServiceId(Long primaryServiceId) { this.primaryServiceId = primaryServiceId; }
     public LocalDateTime getAppointmentDate() { return appointmentDate; }
     public void setAppointmentDate(LocalDateTime appointmentDate) { this.appointmentDate = appointmentDate; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public Long getAssignedStaffUserId() { return assignedStaffUserId; }
+    public void setAssignedStaffUserId(Long assignedStaffUserId) { this.assignedStaffUserId = assignedStaffUserId; }
+    public String getAssignedStaffName() { return assignedStaffName; }
+    public void setAssignedStaffName(String assignedStaffName) { this.assignedStaffName = assignedStaffName; }
+    
+
+    public String getPatientFullName() {
+        return (this.patientFirstName != null ? this.patientFirstName.trim() : "")
+             + " " + (this.patientLastName != null ? this.patientLastName.trim() : "");
+    }
 }

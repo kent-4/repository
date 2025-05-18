@@ -1,10 +1,10 @@
+// Appointement-system/src/main/java/com/clinic/appointment_system/service/VerificationService.java
 package com.clinic.appointment_system.service;
 
 import com.clinic.appointment_system.model.User;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import java.util.Map;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 @Service
@@ -12,61 +12,81 @@ public class VerificationService {
 
     @Autowired
     private UserService userService;
-    
-    @Autowired
-    private AdminService adminService;
 
-    /**
-     * Verifies a doctor account using the provided token and email
-     * 
-     * @param token The verification token
-     * @param email The doctor's email
-     * @return boolean indicating if verification was successful
-     */
+    @Transactional
     public boolean verifyDoctor(String token, String email) {
-        // Get the unverified users from AdminService
-        Map<String, User> unverifiedUsers = adminService.getUnverifiedUsers();
-        
-        // Check if email exists in unverified users
-        if (!unverifiedUsers.containsKey(email)) {
-            return false;
+        Optional<User> userOpt = userService.findByEmail(email);
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            // Ensure it's a DOCTOR, token matches, and not already enabled
+            if ("DOCTOR".equals(user.getRole()) && token.equals(user.getVerificationToken()) && !user.isEnabled()) {
+                user.setEnabled(true);
+                user.setVerificationToken(null); // Clear token after use
+                userService.saveUser(user);
+                return true;
+            }
         }
-        
-        // Get the user and check token
-        User user = unverifiedUsers.get(email);
-        if (!user.getVerificationToken().equals(token)) {
-            return false;
+        return false;
+    }
+
+    @Transactional
+    public boolean verifyStaff(String token, String email) {
+        Optional<User> userOpt = userService.findByEmail(email);
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            // Ensure it's a STAFF, token matches, and not already enabled
+            if ("STAFF".equals(user.getRole()) && token.equals(user.getVerificationToken()) && !user.isEnabled()) {
+                user.setEnabled(true);
+                user.setVerificationToken(null); // Clear token after use
+                userService.saveUser(user);
+                return true;
+            }
         }
-        
-        // Enable user and save
-        user.setEnabled(true);
-        user.setVerificationToken(null); // Clear the token
-        userService.saveUser(user);
-        
-        // Remove from unverified users
-        unverifiedUsers.remove(email);
-        
-        return true;
+        return false;
     }
     
-    /**
-     * Verifies a user account using the provided token
-     * 
-     * @param token The verification token
-     * @return boolean indicating if verification was successful
-     */
+    @Transactional
+    public boolean verifyAdmin(String token, String email) { // Added for completeness if AdminSignupController uses a similar flow
+        Optional<User> userOpt = userService.findByEmail(email);
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            if ("ADMIN".equals(user.getRole()) && token.equals(user.getVerificationToken()) && !user.isEnabled()) {
+                user.setEnabled(true);
+                user.setVerificationToken(null);
+                userService.saveUser(user);
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    // This method seems to be for a different purpose (e.g. password reset token)
+    // Or if it is for generic user verification, it should use 'verificationToken'
+    @Transactional
     public boolean verifyUser(String token) {
-        Optional<User> userOpt = userService.findByResetToken(token);
+        // If this is truly for general user verification (not specific role)
+        // You might need a findByVerificationToken in UserRepository/UserService
+        // Optional<User> userOpt = userService.findByVerificationToken(token); 
+        
+        // Current implementation uses findByResetToken, which is likely for password resets
+        Optional<User> userOpt = userService.findByResetToken(token); 
         
         if (userOpt.isEmpty()) {
             return false;
         }
         
         User user = userOpt.get();
+        if (user.isEnabled()) return true; // Already verified or enabled
+
         user.setEnabled(true);
-        user.setVerificationToken(null); // Clear the token
-        userService.saveUser(user);
+        // Decide if verificationToken or resetToken should be cleared based on the intent
+        if (token.equals(user.getVerificationToken())) {
+            user.setVerificationToken(null); 
+        }
+        // If it was a reset token, it should be cleared upon successful password reset, not here.
         
+        userService.saveUser(user);
         return true;
     }
 }

@@ -142,47 +142,96 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    function renderPatientHistory(historyData, modalBodyElement) {
-        if (!modalBodyElement) return;
+	function renderPatientHistory(combinedHistoryData, modalBodyElement) {
+	        if (!modalBodyElement) return;
 
-        if (!historyData || historyData.length === 0) {
-            modalBodyElement.innerHTML = '<p class="text-center text-muted">No appointment history found for this patient.</p>';
-            return;
-        }
+	        if (!combinedHistoryData || 
+	            ((!combinedHistoryData.consultationAppointments || combinedHistoryData.consultationAppointments.length === 0) &&
+	             (!combinedHistoryData.serviceAppointments || combinedHistoryData.serviceAppointments.length === 0))) {
+	            modalBodyElement.innerHTML = '<p class="text-center text-muted">No appointment or service history found for this patient.</p>';
+	            return;
+	        }
 
-        let historyHtml = '<ul class="list-group list-group-flush">';
-        historyData.forEach(appt => {
-            const formattedDate = appt.appointmentDate ?
-                new Date(appt.appointmentDate).toLocaleDateString('en-CA', { // Using en-CA for YYYY-MM-DD format, adjust as needed
-                    year: 'numeric', month: 'short', day: 'numeric',
-                    hour: '2-digit', minute: '2-digit', hour12: true
-                }) : 'N/A';
-            
-            // Get the status and its corresponding badge class
-            const statusText = appt.status || 'N/A';
-            const statusBadgeClass = getStatusBadgeClass(statusText);
+	        let historyHtml = '<ul class="list-group list-group-flush">';
 
-            const findingsHtml = appt.doctorFindings ?
-                `<div class="mt-2">
-                    <strong>Findings:</strong>
-                    <div class="findings-preview-modal">${appt.doctorFindings.replace(/\n/g, '<br>')}</div>
-                 </div>` :
-                '<p class="text-muted small mt-1"><i class="bi bi-info-circle"></i> No findings recorded.</p>';
+	        // Render Consultation Appointments
+	        if (combinedHistoryData.consultationAppointments && combinedHistoryData.consultationAppointments.length > 0) {
+	            historyHtml += '<li class="list-group-item"><h6 class="mb-0 text-primary"><i class="bi bi-clipboard2-pulse-fill me-2"></i>Doctor Consultations</h6></li>';
+	            combinedHistoryData.consultationAppointments.forEach(appt => {
+	                const formattedDate = appt.appointmentDate ?
+	                    new Date(appt.appointmentDate).toLocaleDateString('en-CA', {
+	                        year: 'numeric', month: 'short', day: 'numeric',
+	                        hour: '2-digit', minute: '2-digit', hour12: true
+	                    }) : 'N/A';
+	                const statusText = appt.status || 'N/A';
+	                const statusBadgeClass = getStatusBadgeClass(statusText); // Ensure this function exists
+	                const findingsHtml = appt.doctorFindings ?
+	                    `<div class="mt-2">
+	                        <strong>Findings:</strong>
+	                        <div class="findings-preview-modal">${appt.doctorFindings.replace(/\n/g, '<br>')}</div>
+	                     </div>` :
+	                    '<p class="text-muted small mt-1"><i class="bi bi-info-circle"></i> No findings recorded.</p>';
 
-            historyHtml += `
-                <li class="list-group-item history-item">
-                    <div class="d-flex w-100 justify-content-between">
-                        <h6 class="mb-1">
-                            <i class="bi bi-calendar-event me-2"></i>${formattedDate}
-                            <span class="ms-2 badge rounded-pill ${statusBadgeClass}">${statusText}</span> 
-                        </h6>
-                        <small class="text-muted">Handled by: ${appt.doctorName || 'N/A'}</small>
-                    </div>
-                    <p class="mb-1"><strong>Reason:</strong> ${appt.reason || 'Not specified'}</p>
-                    ${findingsHtml}
-                </li>`;
-        });
-        historyHtml += '</ul>';
-        modalBodyElement.innerHTML = historyHtml;
-    }
+	                historyHtml += `
+	                    <li class="list-group-item history-item">
+	                        <div class="d-flex w-100 justify-content-between">
+	                            <h6 class="mb-1">
+	                                <i class="bi bi-calendar-event me-2"></i>${formattedDate}
+	                                <span class="ms-2 badge rounded-pill ${statusBadgeClass}">${statusText}</span> 
+	                            </h6>
+	                            <small class="text-muted">Handled by: ${appt.doctorName || 'N/A'}</small>
+	                        </div>
+	                        <p class="mb-1"><strong>Reason:</strong> ${appt.reason || 'Not specified'}</p>
+	                        ${findingsHtml}
+	                    </li>`;
+	            });
+	        }
+
+	        // Render Service Appointments
+	        if (combinedHistoryData.serviceAppointments && combinedHistoryData.serviceAppointments.length > 0) {
+	            historyHtml += '<li class="list-group-item mt-3"><h6 class="mb-0 text-info"><i class="bi bi-heart-pulse-fill me-2"></i>Medical Services/Tests</h6></li>';
+	            combinedHistoryData.serviceAppointments.forEach(sa => {
+	                const formattedDate = sa.appointmentDate ?
+	                    new Date(sa.appointmentDate).toLocaleDateString('en-CA', {
+	                        year: 'numeric', month: 'short', day: 'numeric',
+	                        hour: '2-digit', minute: '2-digit', hour12: true
+	                    }) : 'N/A';
+	                const statusText = sa.status || 'N/A';
+	                const statusBadgeClass = getStatusBadgeClass(statusText);
+	                let resultLinkHtml = '';
+					if (sa.hasDetailedResults && sa.status && sa.status.toLowerCase() === 'done') {
+					                    resultLinkHtml = `<a href="/doctor/service-appointment/${sa.serviceAppointmentId}/result" 
+					                                          class="btn btn-sm btn-outline-primary float-end mt-1" 
+					                                          target="_blank" title="View Full Report">
+					                                          <i class="bi bi-file-earmark-text"></i> View Report
+					                                       </a>`;
+					                } else if (sa.status && sa.status.toLowerCase() === 'done' && !sa.hasDetailedResults) {
+					                     resultLinkHtml = `<span class="text-muted float-end small mt-1">(No detailed notes found)</span>`;
+					                } else if (sa.status && (sa.status.toLowerCase() === 'pending' || sa.status.toLowerCase() === 'confirmed')) {
+					                    resultLinkHtml = `<span class="text-muted float-end small mt-1">(Results pending)</span>`;
+					                }
+
+
+					                historyHtml += `
+					                    <li class="list-group-item history-item">
+					                        <div class="d-flex w-100 justify-content-between">
+					                            <h6 class="mb-1">
+					                                <i class="bi bi-calendar-event me-2"></i>${formattedDate}
+					                                <span class="ms-2 badge rounded-pill ${statusBadgeClass}">${statusText}</span>
+					                            </h6>
+					                             <small class="text-muted">Performed by: ${sa.staffName || 'N/A'}</small>
+					                        </div>
+					                        <div class="d-flex justify-content-between align-items-start">
+					                            <p class="mb-1 flex-grow-1"><strong>Service(s):</strong> ${sa.serviceNames || 'Not specified'}<br>
+					                                <small class="text-muted fst-italic" th:if="${sa.resultSummarySnippet}" th:text="${sa.resultSummarySnippet}"></small>
+					                            </p>
+					                            ${resultLinkHtml}
+					                        </div>
+					                    </li>`;
+					            });
+	        }
+	        historyHtml += '</ul>';
+	        modalBodyElement.innerHTML = historyHtml;
+	    }
+
 });

@@ -5,15 +5,19 @@ import com.clinic.appointment_system.dto.ServiceAppointmentDTO; // Keep
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.Service;
+import com.clinic.appointment_system.model.Staff;
 import com.clinic.appointment_system.model.User;
+import com.clinic.appointment_system.repository.ServiceRepository;
+import com.clinic.appointment_system.repository.StaffRepository;
 import com.clinic.appointment_system.service.AdminService;
 import com.clinic.appointment_system.service.AppointmentService;
 import com.clinic.appointment_system.service.ServiceAppointmentService;
-
+import com.clinic.appointment_system.service.StaffService;
 // --- New DTO Imports ---
 import com.clinic.appointment_system.dto.AdminAppointmentDTO;
 import com.clinic.appointment_system.dto.AdminDoctorDTO;
 import com.clinic.appointment_system.dto.AdminServiceDTO;
+import com.clinic.appointment_system.dto.AdminStaffDTO;
 import com.clinic.appointment_system.dto.AdminUserDTO;
 import com.clinic.appointment_system.service.UserService; // Need this service
 
@@ -40,8 +44,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator; // For sorting ServiceAppointments if needed
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors; // For mapping to DTOs
 
 @Controller
@@ -60,6 +67,13 @@ public class AdminController {
 
     @Autowired // Inject UserService to fetch Admins
     private UserService userService;
+    
+    @Autowired
+    private StaffRepository staffRepository; // For fetching Staff entity
+    @Autowired
+    private ServiceRepository serviceRepository; // For fetching all clinic services
+    @Autowired
+    private StaffService staffService; // New service to handle staff-service logic
 
     // =============================================
     // == Main Dashboard View & Initial Data Load ==
@@ -72,22 +86,30 @@ public class AdminController {
         List<Appointment> appointmentEntities = adminService.getAllAppointments(); // Fetch full entities for calculations/initial display
         List<ServiceAppointmentDTO> serviceAppointmentDTOs = serviceAppointmentService.getAllServiceAppointments(); // Already DTOs
         List<User> adminEntities = userService.findAllAdmins(); // Fetch Admins
+        List<Staff> staffEntities = adminService.getAllStaffEntities();
 
         // --- Map to DTOs for the Model ---
         List<AdminDoctorDTO> doctorDTOs = doctorEntities.stream().map(AdminDoctorDTO::new).collect(Collectors.toList());
         List<AdminServiceDTO> serviceDTOs = serviceEntities.stream().map(AdminServiceDTO::new).collect(Collectors.toList());
         List<AdminAppointmentDTO> appointmentDTOs = appointmentEntities.stream().map(AdminAppointmentDTO::new).collect(Collectors.toList());
         List<AdminUserDTO> adminUserDTOs = adminEntities.stream().map(AdminUserDTO::new).collect(Collectors.toList());
+        List<AdminStaffDTO> staffDTOs = staffEntities.stream().map(AdminStaffDTO::new).collect(Collectors.toList());
 
         // --- Add DTOs and other data to Model ---
         model.addAttribute("doctors", doctorDTOs); // Use DTO list
         model.addAttribute("services", serviceDTOs); // Use DTO list
         model.addAttribute("settings", adminService.getAllSettings()); // Keep as is
         model.addAttribute("admins", adminUserDTOs); // Use DTO list for Admins tab
+        model.addAttribute("staffMembers", staffDTOs);
 
         // Initial rendering data for specific tabs (using DTOs)
         model.addAttribute("appointments", appointmentDTOs); // Use DTO list
         model.addAttribute("bookedServices", serviceAppointmentDTOs); // Already DTOs
+        
+        List<User> allStaffUsers = userService.findAllUsers().stream()
+                .filter(u -> "STAFF".equals(u.getRole()) && u.isEnabled())
+                .collect(Collectors.toList());
+            model.addAttribute("availableStaffForAssignment", allStaffUsers);
         
 
         // --- Analytics Data Calculation (can still use full entities here if easier) ---
@@ -315,6 +337,55 @@ public class AdminController {
 
     // --- User/Service/Settings Management Routes ---
     // (Forms submit data, methods redirect - no DTOs needed for return values)
+    
+    @GetMapping("/admin/add-staff")
+    public String showAddStaffForm(Model model) {
+        model.addAttribute("staffUser", new User()); // Form binds to User for name, email
+        return "add-staff"; 
+    }
+
+    @PostMapping("/admin/add-staff")
+    public String addStaff(@Valid @ModelAttribute("staffUser") User staffUserForm, // User object from form
+                           BindingResult bindingResult,
+                           @RequestParam("password") String password,
+                           HttpServletRequest request,
+                           RedirectAttributes redirectAttributes) {
+        
+        if (bindingResult.hasErrors()) { // Errors on User object (firstName, lastName, email)
+            // model.addAttribute("staffUser", staffUserForm); // Thymeleaf does this
+            return "add-staff";
+        }
+
+        boolean success = adminService.addStaff(staffUserForm, password, bindingResult, request);
+
+        if (!success) {
+            // Errors (like email exists) would be in bindingResult
+            // No need to manually add staffUserForm to model, @ModelAttribute does it on error return
+            if(!bindingResult.hasErrors()){ // If service returned false without adding to bindingResult
+                 redirectAttributes.addFlashAttribute("errorMessageGlobal", "Failed to add staff. An unexpected error occurred.");
+            }
+            // If bindingResult has errors (e.g. email.exists), they will be shown by Thymeleaf
+            return "add-staff";
+        }
+        
+        redirectAttributes.addFlashAttribute("successMessage", "Staff member added successfully. Verification email sent.");
+        return "redirect:/admin/dashboard#personnel";
+    }
+
+    // Endpoint for Admin to assign staff to a service appointment
+    @PostMapping("/admin/service-appointments/{appointmentId}/assign-staff")
+    public String assignStaffToServiceAppointment(
+            @PathVariable Long appointmentId,
+            @RequestParam("assignedStaffUserId") Long staffUserId,
+            RedirectAttributes redirectAttributes) {
+        try {
+            serviceAppointmentService.assignStaffToServiceAppointment(appointmentId, staffUserId);
+            redirectAttributes.addFlashAttribute("successMessage", "Staff assigned successfully to service appointment ID: " + appointmentId);
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessageGlobal", "Error assigning staff: " + e.getMessage());
+        }
+        return "redirect:/admin/dashboard#booked-services";
+    }
 
     @GetMapping("/admin/add-doctor")
     public String showAddDoctorForm(Model model) {
@@ -323,29 +394,45 @@ public class AdminController {
     }
 
     @PostMapping("/admin/add-doctor")
-    public String addDoctor(@Valid @ModelAttribute Doctor doctor,
-                            @RequestParam("password") String password,
-                            BindingResult bindingResult,
-                            HttpServletRequest request, Model model) {
-        // No username field in Doctor model or form, using email
-        if (bindingResult.hasErrors()) {
-            // Re-populate model if returning to form
-             model.addAttribute("doctor", doctor);
-             return "add-doctor";
+    public String addDoctor(@Valid @ModelAttribute Doctor doctor, // Doctor specific details
+                            @RequestParam("password") String password, // Password from form
+                            // Assuming email is part of the Doctor object or a separate form field
+                            // If email is also on a general user form part, you might bind it to a User object too
+                            BindingResult bindingResult, // For the Doctor object
+                            HttpServletRequest request,
+                            Model model, // Keep Model for returning to form with errors
+                            RedirectAttributes redirectAttributes) {
+
+        if (bindingResult.hasErrors()) { // Errors in Doctor object validation
+            model.addAttribute("doctor", doctor); // Add doctor back to repopulate
+            // If password or other user-specific fields were separate, add them too
+            return "add-doctor";
         }
 
-        // The AdminService handles doctor creation and user creation logic
-        boolean success = adminService.addDoctor(doctor, password, bindingResult, request);
+        // Create a User object to pass to the service.
+        // The service will then use this to create the User entity.
+        User userDetailsForDoctor = new User();
+        userDetailsForDoctor.setEmail(doctor.getEmail()); // Assuming Doctor entity has getEmail()
+        userDetailsForDoctor.setFirstName(doctor.getFirstName()); // Assuming Doctor entity has these
+        userDetailsForDoctor.setLastName(doctor.getLastName());
+        // The service will handle setting the role, encoding password, token, etc.
+
+        // Now call the service with the correct arguments
+        boolean success = adminService.addDoctor(doctor, userDetailsForDoctor, password, bindingResult, request);
 
         if (!success) {
-            model.addAttribute("doctor", doctor); // Keep form data
-             // Errors should be added to bindingResult or model in the service layer ideally
-             // Or add a generic error here
-             model.addAttribute("errorMessage", "Failed to add doctor. Check email uniqueness or logs.");
+            model.addAttribute("doctor", doctor); // Keep form data for Doctor
+            // If bindingResult has errors added by the service (e.g., email exists),
+            // they will be available to Thymeleaf.
+            // Add a generic error message if no specific errors are in bindingResult
+            if (!bindingResult.hasErrors()) {
+                model.addAttribute("errorMessage", "Failed to add doctor. Please check details or logs.");
+            }
             return "add-doctor"; // Return to form view on error
         }
-        // TODO: Add success message via RedirectAttributes
-        return "redirect:/admin/dashboard#doctors"; // Redirect back to dashboard, doctors tab
+
+        redirectAttributes.addFlashAttribute("successMessage", "Doctor added successfully. Verification email sent.");
+        return "redirect:/admin/dashboard#doctors";
     }
 
     @GetMapping("/admin/add-admin")
@@ -449,6 +536,36 @@ public class AdminController {
             .count();
 
         return (totalAppointments == 0) ? 0.0 : ((double) completedAppointments / totalAppointments) * 100.0;
+    }
+    
+    @GetMapping("/admin/staff/{staffId}/services")
+    public String showManageStaffServicesForm(@PathVariable Long staffId, Model model, RedirectAttributes redirectAttributes) {
+        Optional<Staff> staffOpt = staffRepository.findById(staffId);
+        if (staffOpt.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessageGlobal", "Staff member not found.");
+            return "redirect:/admin/dashboard#personnel";
+        }
+        Staff staff = staffOpt.get();
+        List<com.clinic.appointment_system.model.Service> allServices = serviceRepository.findAll();
+
+        model.addAttribute("staff", staff);
+        model.addAttribute("userAccount", staff.getUserAccount()); // For display
+        model.addAttribute("allServices", allServices);
+        model.addAttribute("assignedServiceIds", staff.getQualifiedServices().stream().map(com.clinic.appointment_system.model.Service::getId).collect(Collectors.toSet()));
+        return "admin-manage-staff-services"; // Create this new Thymeleaf template
+    }
+
+    @PostMapping("/admin/staff/{staffId}/services")
+    public String updateStaffServices(@PathVariable Long staffId,
+                                      @RequestParam(name = "serviceIds", required = false) Set<Long> serviceIds,
+                                      RedirectAttributes redirectAttributes) {
+        try {
+            staffService.updateQualifiedServices(staffId, serviceIds == null ? new HashSet<>() : serviceIds);
+            redirectAttributes.addFlashAttribute("successMessage", "Staff's qualified services updated successfully.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessageGlobal", "Error updating staff services: " + e.getMessage());
+        }
+        return "redirect:/admin/staff/" + staffId + "/services";
     }
 
     // Removed: getServicePopularity(List<Service> services) - Replaced logic in API endpoint using DTOs

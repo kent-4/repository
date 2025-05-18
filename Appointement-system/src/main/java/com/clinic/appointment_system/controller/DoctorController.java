@@ -31,17 +31,22 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes; // New import
 
+import com.clinic.appointment_system.dto.CombinedPatientHistoryDTO;
 import com.clinic.appointment_system.dto.PatientAppointmentHistoryDTO;
+import com.clinic.appointment_system.dto.ServiceAppointmentHistoryDTO;
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.DoctorAvailability;
 import com.clinic.appointment_system.model.DoctorScheduleRule; // New import
+import com.clinic.appointment_system.model.ServiceAppointment;
 import com.clinic.appointment_system.repository.DoctorAvailabilityRepository;
 import com.clinic.appointment_system.service.AppointmentService;
 import com.clinic.appointment_system.service.DoctorService;
 import com.clinic.appointment_system.service.PatientService;
+import com.clinic.appointment_system.service.ServiceAppointmentService;
 
 import jakarta.transaction.Transactional;
 
@@ -58,6 +63,12 @@ public class DoctorController {
     
     @Autowired
     private PatientService patientService;
+    
+    @Autowired
+    private DoctorAvailabilityRepository availabilityRepository;
+    
+    @Autowired
+    private ServiceAppointmentService serviceAppointmentService;
     
     
 
@@ -91,34 +102,7 @@ public class DoctorController {
     }
     
     
-    /**
-     * AJAX endpoint to fetch a specific patient's appointment history.
-     */
-    @GetMapping("/api/patient/{patientId}/history")
-    @ResponseBody // Ensures the response is directly written to the HTTP response body (e.g., as JSON)
-    public ResponseEntity<?> getPatientHistoryApi(@PathVariable Long patientId, Authentication authentication) {
-        // Optional: Verify doctor is authenticated, though API might be secured by Spring Security rules
-        String email = authentication.getName();
-        Doctor currentDoctor = doctorService.findDoctorByEmail(email);
-        if (currentDoctor == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Doctor not authenticated.");
-        }
-
-        // Authorization: Consider if any doctor can see any patient's history within the clinic,
-        // or if there are restrictions (e.g., only patients they've personally seen).
-        // For now, assuming any authenticated doctor can view.
-
-        List<Appointment> appointments = appointmentService.getAppointmentsForPatient(patientId);
-        if (appointments == null) { // Should ideally return empty list, not null
-            return ResponseEntity.ok(new ArrayList<>()); // Return empty list if null
-        }
-
-        List<PatientAppointmentHistoryDTO> historyDTOs = appointments.stream()
-                .map(PatientAppointmentHistoryDTO::new)
-                .collect(Collectors.toList());
-        
-        return ResponseEntity.ok(historyDTOs);
-    }
+    
     
     @PostMapping("/appointments/{appointmentId}/findings")
     public String saveAppointmentFindings(@PathVariable Long appointmentId,
@@ -397,7 +381,68 @@ public class DoctorController {
         return "redirect:/doctor/dashboard";
     }
 
-     // Need access to the repository here or add a service method
-    @Autowired
-    private DoctorAvailabilityRepository availabilityRepository;
+    /**
+     * AJAX endpoint to fetch a specific patient's combined appointment history.
+     */
+    @GetMapping("/api/patient/{patientId}/history")
+    @ResponseBody
+    public ResponseEntity<?> getCombinedPatientHistoryApi(@PathVariable Long patientId, Authentication authentication) {
+        String email = authentication.getName();
+        Doctor currentDoctor = doctorService.findDoctorByEmail(email);
+        if (currentDoctor == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Doctor not authenticated.");
+        }
+
+        // Fetch Consultation Appointments
+        List<Appointment> consultationAppointments = appointmentService.getAppointmentsForPatient(patientId);
+        List<PatientAppointmentHistoryDTO> consultationDTOs = new ArrayList<>();
+        if (consultationAppointments != null) {
+            consultationDTOs = consultationAppointments.stream()
+                .map(PatientAppointmentHistoryDTO::new)
+                .collect(Collectors.toList());
+        }
+
+        // Fetch Service Appointments
+        // Assuming you have a method in ServiceAppointmentService like getServiceAppointmentsForPatient(patientId)
+        // If not, you'll need to add it or fetch via repository here.
+        // For this example, let's add it to ServiceAppointmentService.
+        List<ServiceAppointment> serviceAppointments = serviceAppointmentService.getServiceAppointmentsForPatient(patientId); // You'll need to create this method
+        List<ServiceAppointmentHistoryDTO> serviceDTOs = new ArrayList<>();
+        if (serviceAppointments != null) {
+            serviceDTOs = serviceAppointments.stream()
+                .map(ServiceAppointmentHistoryDTO::new)
+                .collect(Collectors.toList());
+        }
+        
+        CombinedPatientHistoryDTO combinedHistory = new CombinedPatientHistoryDTO(consultationDTOs, serviceDTOs);
+        return ResponseEntity.ok(combinedHistory);
+    }
+
+    /**
+     * Displays the printable result page for a specific service appointment.
+     */
+    @GetMapping("/service-appointment/{id}/result")
+    public String viewServiceAppointmentResult(@PathVariable Long id, Model model, Authentication authentication) {
+        String doctorEmail = authentication.getName();
+        Doctor currentDoctor = doctorService.findDoctorByEmail(doctorEmail);
+        if (currentDoctor == null) {
+            throw new AccessDeniedException("Only authenticated doctors can view results.");
+        }
+
+        ServiceAppointment serviceAppointment = serviceAppointmentService.getServiceAppointmentById(id); // Ensure this fetches the full SA with its Result and Parameters
+        if (serviceAppointment == null || serviceAppointment.getResult() == null) { // Check if result exists
+            // You might want to redirect or show a "results not ready" page
+            // For now, throwing 404 if either is missing for simplicity, or if result must exist
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Service Appointment or its Result not found");
+        }
+
+        model.addAttribute("serviceAppointment", serviceAppointment);
+        model.addAttribute("clinicName", "Our Clinic"); // Make dynamic if needed
+        model.addAttribute("clinicAddress", "123 Health St, Wellness City, Metro Manila");
+        model.addAttribute("clinicContact", "(02) 8888-7777");
+        model.addAttribute("reviewingDoctorName", currentDoctor.getFirstName() + " " + currentDoctor.getLastName());
+
+        return "view-service-result"; // Name of your new Thymeleaf template
+    }
+    
 }
