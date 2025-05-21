@@ -3,6 +3,7 @@ package com.clinic.appointment_system.controller;
 
 import com.clinic.appointment_system.dto.ServiceAppointmentDTO;
 import com.clinic.appointment_system.dto.ServiceResultInputDTO;
+import com.clinic.appointment_system.model.ServiceAppointment;
 import com.clinic.appointment_system.model.Staff;
 import com.clinic.appointment_system.model.User;
 import com.clinic.appointment_system.repository.StaffRepository;
@@ -29,6 +30,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Controller
@@ -121,6 +123,58 @@ public class StaffController {
             e.printStackTrace();
         }
         return "redirect:/staff/dashboard";
+    }
+    
+    @GetMapping("/service-appointment/{id}/result")
+    public String viewServiceAppointmentResultByStaff(@PathVariable Long id, Model model, Authentication authentication, RedirectAttributes redirectAttributes) {
+        String staffEmail = authentication.getName();
+        User currentStaffUser = userService.findByEmail(staffEmail)
+                .orElseThrow(() -> new AccessDeniedException("Staff user not found."));
+
+        if (!"STAFF".equals(currentStaffUser.getRole())) {
+            throw new AccessDeniedException("User is not authorized staff.");
+        }
+
+        ServiceAppointment serviceAppointment = serviceAppointmentService.getServiceAppointmentById(id);
+        if (serviceAppointment == null || serviceAppointment.getResult() == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Service Appointment (ID: " + id + ") or its Result not found.");
+            return "redirect:/staff/dashboard";
+        }
+
+        // Authorization Check: Ensure the staff member is either assigned or qualified for the service.
+        boolean isAssigned = serviceAppointment.getAssignedStaff() != null && serviceAppointment.getAssignedStaff().getId().equals(currentStaffUser.getId());
+        boolean isQualified = false;
+        if (!isAssigned) {
+            Staff staffProfile = staffRepository.findByUserAccountId(currentStaffUser.getId())
+                .orElseThrow(() -> new AccessDeniedException("Staff profile not found for user."));
+            
+            Set<Long> qualifiedServiceIds = staffProfile.getQualifiedServices().stream()
+                                            .map(com.clinic.appointment_system.model.Service::getId)
+                                            .collect(Collectors.toSet());
+            
+            if (serviceAppointment.getServices() != null) { // Check if services list is not null
+                isQualified = serviceAppointment.getServices().stream()
+                                .anyMatch(serviceInAppointment -> qualifiedServiceIds.contains(serviceInAppointment.getId()));
+            }
+        }
+
+        if (!isAssigned && !isQualified) {
+             redirectAttributes.addFlashAttribute("errorMessage", "You are not authorized to view the results for Service Appointment ID: " + id + ".");
+            return "redirect:/staff/dashboard";
+        }
+
+        model.addAttribute("serviceAppointment", serviceAppointment);
+        model.addAttribute("clinicName", "Our Clinic"); // Make dynamic if needed via application.properties or DB
+        model.addAttribute("clinicAddress", "123 Health St, Wellness City, Metro Manila"); // Example
+        model.addAttribute("clinicContact", "(02) 8888-7777"); // Example
+        
+        // For "Reviewed By (Doctor)" field in the report:
+        // If the report should show who entered it when staff views it, or if it's always a doctor's review slot
+        User enteredBy = serviceAppointment.getResult().getEnteredByStaff();
+        if (enteredBy != null && "STAFF".equals(enteredBy.getRole()) && enteredBy.getId().equals(currentStaffUser.getId())) {       
+             model.addAttribute("reviewingDoctorName", "N/A"); // Or logic to find an actual reviewing doctor if applicable
+        }
+        return "view-service-result"; // Reuses the existing template
     }
     
     

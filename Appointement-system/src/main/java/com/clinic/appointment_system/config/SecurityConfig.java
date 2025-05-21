@@ -74,7 +74,8 @@ public class SecurityConfig {
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/admin/**")).hasRole(ROLE_ADMIN)
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/doctor/**"), 
                                  AntPathRequestMatcher.antMatcher("/doctor/service-appointment/**/result")).hasRole(ROLE_DOCTOR)
-                .requestMatchers(AntPathRequestMatcher.antMatcher("/staff/**")).hasRole(ROLE_STAFF)
+                .requestMatchers(AntPathRequestMatcher.antMatcher("/staff/**"),
+                                 AntPathRequestMatcher.antMatcher("/staff/service-appointment/**/result")).hasRole(ROLE_STAFF)
                 // Any other request must be authenticated
                 .anyRequest().authenticated()
             )

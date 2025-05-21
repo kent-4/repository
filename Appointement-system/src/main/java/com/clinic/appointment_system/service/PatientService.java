@@ -28,6 +28,9 @@ public class PatientService {
             existingPatient.setFirstName(patient.getFirstName());
             existingPatient.setLastName(patient.getLastName());
             existingPatient.setPhoneNumber(patient.getPhoneNumber());
+            if (patient.getDateOfBirth() != null) {
+                existingPatient.setDateOfBirth(patient.getDateOfBirth());
+            }
             return patientRepository.save(existingPatient);
             
         }

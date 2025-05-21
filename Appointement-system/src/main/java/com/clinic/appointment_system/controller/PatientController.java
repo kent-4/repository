@@ -211,6 +211,7 @@ public class PatientController {
             @RequestParam("patientLastName") String lastName,
             @RequestParam("patientPhoneNumber") String phoneNumber,
             @RequestParam("patientEmail") String email,
+            @RequestParam(name = "dateOfBirth", required = false) String dateOfBirthStr, // Add this
             @RequestParam("selectedServices") List<Long> selectedServiceIds,
             // OLD: @RequestParam("appointmentDate") LocalDateTime appointmentDate,
             @RequestParam("startTimestamp") String startTimestampStr, // NEW: Receive selected slot start time as String
@@ -224,12 +225,26 @@ public class PatientController {
             // Add patient details back to form if needed
             return "redirect:/book-service";
         }
+        
+        
 
         // Basic validation (selectedServices and patient details)
         if (selectedServiceIds == null || selectedServiceIds.isEmpty() ||
             firstName.isBlank() || lastName.isBlank() || phoneNumber.isBlank() || email.isBlank()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please fill in all patient details and select at least one service.");
             return "redirect:/book-service";
+        }
+        
+        LocalDate dateOfBirth = null;
+        if (dateOfBirthStr != null && !dateOfBirthStr.isEmpty()) {
+            try {
+                dateOfBirth = LocalDate.parse(dateOfBirthStr); // Expects yyyy-MM-dd
+            } catch (DateTimeParseException e) {
+                // Handle invalid date format, e.g., add error to redirectAttributes
+                redirectAttributes.addFlashAttribute("errorMessage", "Invalid date of birth format. Please use YYYY-MM-DD.");
+                // Add other form fields back to redirectAttributes if needed
+                return "redirect:/book-service";
+            }
         }
 
         // Check past date for the slot
@@ -275,6 +290,7 @@ public class PatientController {
         patient.setLastName(lastName);
         patient.setPhoneNumber(phoneNumber);
         patient.setEmail(email);
+        patient.setDateOfBirth(dateOfBirth); 
         Patient savedPatient = patientService.savePatient(patient);
 
         List<com.clinic.appointment_system.model.Service> selectedServicesList = serviceService.getAllServices()

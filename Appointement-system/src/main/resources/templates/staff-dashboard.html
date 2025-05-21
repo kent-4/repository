@@ -201,8 +201,8 @@
                     <td th:text="${appt.hasDetailedResults ? appt.resultSummarySnippet : (appt.status == 'Done' ? 'Notes not found' : '-') }"></td>
                     <td>
                         <a th:if="${appt.hasDetailedResults and appt.status == 'Done'}"
-                           th:href="@{'/doctor/service-appointment/' + ${appt.id} + '/result'}"
-                           class="btn btn-sm btn-outline-info" target="_blank" title="View Full Report (Opens in Doctor View)">
+                           th:href="@{'/staff/service-appointment/' + ${appt.id} + '/result'}"
+                           class="btn btn-sm btn-outline-info" target="_blank" title="View Full Report (Opens in staff View)">
                             <i class="bi bi-file-earmark-text"></i> View Report
                         </a>
                     </td>
