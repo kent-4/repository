@@ -4,14 +4,20 @@ package com.clinic.appointment_system.controller;
 import com.clinic.appointment_system.dto.ServiceAppointmentDTO; // Keep
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
+import com.clinic.appointment_system.model.Patient;
 import com.clinic.appointment_system.model.Service;
+import com.clinic.appointment_system.model.ServiceAppointment;
 import com.clinic.appointment_system.model.Staff;
 import com.clinic.appointment_system.model.User;
+import com.clinic.appointment_system.repository.AppointmentRepository;
+import com.clinic.appointment_system.repository.ServiceAppointmentRepository;
 import com.clinic.appointment_system.repository.ServiceRepository;
 import com.clinic.appointment_system.repository.StaffRepository;
 import com.clinic.appointment_system.service.AdminService;
 import com.clinic.appointment_system.service.AppointmentService;
+import com.clinic.appointment_system.service.EmailService;
 import com.clinic.appointment_system.service.ServiceAppointmentService;
+import com.clinic.appointment_system.service.ServiceService;
 import com.clinic.appointment_system.service.StaffService;
 // --- New DTO Imports ---
 import com.clinic.appointment_system.dto.AdminAppointmentDTO;
@@ -21,10 +27,12 @@ import com.clinic.appointment_system.dto.AdminStaffDTO;
 import com.clinic.appointment_system.dto.AdminUserDTO;
 import com.clinic.appointment_system.service.UserService; // Need this service
 
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -74,6 +82,19 @@ public class AdminController {
     private ServiceRepository serviceRepository; // For fetching all clinic services
     @Autowired
     private StaffService staffService; // New service to handle staff-service logic
+    
+    @Autowired
+    private ServiceService serviceService; // Ensure this is autowired
+    
+    @Autowired
+    private AppointmentRepository appointmentRepository; // Ensure this is autowired
+    
+    @Autowired
+    private ServiceAppointmentRepository serviceAppointmentRepository;
+    
+    @Autowired
+    private EmailService emailService;
+
 
     // =============================================
     // == Main Dashboard View & Initial Data Load ==
@@ -128,8 +149,132 @@ public class AdminController {
         double completionRate = calculateCompletionRate(appointmentEntities); // Helper method uses entities
         model.addAttribute("completionRate", completionRate);
         // Add more stats as needed for initial view...
+        
+     // ADD THIS: Fetch pending service referrals
+        List<AdminAppointmentDTO> pendingReferrals = adminService.getPendingServiceReferrals();
+        model.addAttribute("pendingReferrals", pendingReferrals);
+         model.addAttribute("appointmentStatusCount", calculateAppointmentStatusCounts(appointmentEntities)); // Assuming you have this helper
+        model.addAttribute("completionRate", calculateCompletionRate(appointmentEntities));
+        model.addAttribute("missedAppointmentCount", appointmentEntities.stream().filter(a -> "Missed".equalsIgnoreCase(a.getStatus())).count());
+        model.addAttribute("noShowAppointmentCount", appointmentEntities.stream().filter(a -> "No Show".equalsIgnoreCase(a.getStatus())).count());
+
+
 
         return "admin-dashboard"; // Renders the main dashboard HTML
+    }
+    
+ // Helper method if not already present and globally accessible
+    private Map<String, Integer> calculateAppointmentStatusCounts(List<Appointment> appointments) {
+        Map<String, Integer> counts = new HashMap<>();
+        if (appointments == null) return counts;
+        for (Appointment appointment : appointments) {
+            counts.merge(appointment.getStatus(), 1, Integer::sum);
+        }
+        return counts;
+    }
+    
+    @PostMapping("/admin/referrals/direct-book-service")
+    public String directBookServiceForReferral(
+            @RequestParam("originatingConsultationId") Long originatingConsultationId,
+            @RequestParam("selectedServiceIds") List<Long> selectedServiceIds, // These are the services confirmed by admin
+            @RequestParam("serviceStartTimestamp") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime serviceStartTimestamp,
+            // Optional: @RequestParam(name="assignedStaffUserId", required=false) Long assignedStaffUserId,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+
+        try {
+            User currentAdmin = userService.findByEmail(authentication.getName())
+                .orElseThrow(() -> new IllegalStateException("Admin user not found."));
+
+            Appointment consultation = appointmentRepository.findById(originatingConsultationId)
+                .orElseThrow(() -> new EntityNotFoundException("Originating consultation not found: " + originatingConsultationId));
+
+            Patient patient = consultation.getPatient();
+            if (patient == null) {
+                throw new IllegalStateException("Patient not found for the consultation.");
+            }
+
+            List<com.clinic.appointment_system.model.Service> servicesToBook = serviceService.getAllServices().stream()
+                .filter(s -> selectedServiceIds.contains(s.getId()))
+                .collect(Collectors.toList());
+
+            if (servicesToBook.isEmpty()) {
+                redirectAttributes.addFlashAttribute("errorMessage", "No valid services selected for booking.");
+                return "redirect:/admin/dashboard#referrals";
+            }
+
+            // Validate slot availability AGAIN at the time of booking
+            long currentBookingsForSlot = serviceAppointmentRepository.countActiveServicesForSlot(serviceStartTimestamp);
+            if (currentBookingsForSlot >= ServiceAppointmentService.MAX_CONCURRENT_SERVICES_PER_SLOT) {
+                redirectAttributes.addFlashAttribute("errorMessage", "The selected service slot ("+ serviceStartTimestamp.format(DateTimeFormatter.ofPattern("MMM dd, HH:mm")) +") is no longer available or is full. Please select another slot.");
+                return "redirect:/admin/dashboard#referrals"; // Or a more specific redirect to allow re-selection
+            }
+
+
+            ServiceAppointment newServiceAppointment = new ServiceAppointment();
+            newServiceAppointment.setPatient(patient);
+            newServiceAppointment.setServices(servicesToBook);
+            newServiceAppointment.setAppointmentDate(serviceStartTimestamp);
+            newServiceAppointment.setStatus("Confirmed"); // Or "Pending" based on clinic policy for admin bookings
+            newServiceAppointment.setOriginatingConsultationId(originatingConsultationId);
+            // if (assignedStaffUserId != null) {
+            //    User staff = userService.getUserById(assignedStaffUserId); // Fetch staff user
+            //    newServiceAppointment.setAssignedStaff(staff);
+            // }
+
+            serviceAppointmentService.createServiceAppointment(newServiceAppointment);
+
+            // Update original consultation status
+            consultation.setInternalReferralStatus("Services Booked by Admin");
+            consultation.setRequiresServiceBookingFollowUp(false);
+            appointmentRepository.save(consultation);
+
+            // Notify patient
+            try {
+                String serviceNames = servicesToBook.stream()
+                    .map(com.clinic.appointment_system.model.Service::getName)
+                    .collect(Collectors.joining(", "));
+                String subject = "Your Service Appointment has been Booked";
+                String text = "Dear " + patient.getFirstName() + ",\n\n" +
+                              "Following your doctor's recommendation, our admin team has booked the following service(s) for you:\n" +
+                              serviceNames + "\n\n" +
+                              "Date & Time: " + serviceStartTimestamp.format(DateTimeFormatter.ofPattern("EEEE, MMMM dd, yyyy 'at' hh:mm a")) + "\n" +
+                              "Status: Confirmed\n\n" +
+                              "If you have any questions, please contact the clinic.\nThank you.";
+                emailService.sendEmail(patient.getEmail(), subject, text);
+            } catch (Exception e) {
+                System.err.println("Failed to send service booking confirmation email to patient: " + e.getMessage());
+            }
+
+
+            redirectAttributes.addFlashAttribute("successMessage", "Service(s) successfully booked for patient " + patient.getFirstName() + " and consultation ID " + originatingConsultationId + " updated.");
+
+        } catch (EntityNotFoundException | IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "An unexpected error occurred during direct service booking: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return "redirect:/admin/dashboard#referrals";
+    }
+    
+    @PostMapping("/admin/referrals/{appointmentId}/update-status")
+    public String updateReferralStatus(@PathVariable Long appointmentId,
+                                       @RequestParam String status, // The new status from the form
+                                       Authentication authentication,
+                                       RedirectAttributes redirectAttributes) {
+        try {
+            User currentUser = userService.findByEmail(authentication.getName())
+                                   .orElseThrow(() -> new IllegalStateException("Current admin/staff user not found for status update."));
+            adminService.updateInternalReferralStatus(appointmentId, status, currentUser);
+            redirectAttributes.addFlashAttribute("successMessage", "Referral status for Appointment ID " + appointmentId + " updated to '" + status + "'.");
+        } catch (EntityNotFoundException enfe) {
+             redirectAttributes.addFlashAttribute("errorMessage", enfe.getMessage());
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Error updating referral status: " + e.getMessage());
+            e.printStackTrace(); // For debugging
+        }
+        return "redirect:/admin/dashboard#referrals"; // Ensure this tab anchor exists
     }
     
     

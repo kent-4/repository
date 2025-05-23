@@ -8,7 +8,9 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 // Removed: import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 @Entity
 @Data
@@ -49,6 +51,25 @@ public class Appointment {
     @Lob // For potentially long text, suitable for findings
     @Column(columnDefinition = "TEXT") // Explicitly define as TEXT for cross-database compatibility
     private String doctorFindings; // New field for doctor's findings
+    
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "appointment_recommended_services",
+        joinColumns = @JoinColumn(name = "appointment_id"),
+        inverseJoinColumns = @JoinColumn(name = "service_id")
+    )
+    private List<Service> recommendedServices = new ArrayList<>();
+    @Lob
+    @Column(columnDefinition = "TEXT")
+    private String doctorReferralNotes; // Specific notes from doctor about the referral itself
+
+
+    private boolean requiresServiceBookingFollowUp = false; // True if staff/admin needs to follow up
+
+    private LocalDateTime serviceRecommendationTimestamp; // When the recommendation was made by the doctor
+
+    @Column(length = 50)
+    private String internalReferralStatus; // e.g., "Pending Staff Action", "Patient Contacted", "Services Booked", "Patient Declined"
 
 
     @PrePersist // Automatically set createdAt before persisting

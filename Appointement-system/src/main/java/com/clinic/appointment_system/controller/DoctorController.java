@@ -41,12 +41,14 @@ import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.DoctorAvailability;
 import com.clinic.appointment_system.model.DoctorScheduleRule; // New import
+import com.clinic.appointment_system.model.Service;
 import com.clinic.appointment_system.model.ServiceAppointment;
 import com.clinic.appointment_system.repository.DoctorAvailabilityRepository;
 import com.clinic.appointment_system.service.AppointmentService;
 import com.clinic.appointment_system.service.DoctorService;
 import com.clinic.appointment_system.service.PatientService;
 import com.clinic.appointment_system.service.ServiceAppointmentService;
+import com.clinic.appointment_system.service.ServiceService;
 
 import jakarta.transaction.Transactional;
 
@@ -69,6 +71,9 @@ public class DoctorController {
     
     @Autowired
     private ServiceAppointmentService serviceAppointmentService;
+    
+    @Autowired
+    private ServiceService serviceService;
     
     
 
@@ -98,6 +103,10 @@ public class DoctorController {
         model.addAttribute("searchTerm", search);
         model.addAttribute("doctorName", doctor.getFirstName() + " " + doctor.getLastName());
 
+        // Add all services to the model for the findings modal
+        List<Service> allClinicServices = serviceService.getAllServices();
+        model.addAttribute("allClinicServices", allClinicServices);
+
         return "doctor-dashboard";
     }
     
@@ -107,6 +116,9 @@ public class DoctorController {
     @PostMapping("/appointments/{appointmentId}/findings")
     public String saveAppointmentFindings(@PathVariable Long appointmentId,
                                           @RequestParam("findings") String findings,
+                                          @RequestParam(name = "recommendedServiceIds", required = false) List<Long> recommendedServiceIds, // Changed
+                                          @RequestParam(name = "doctorReferralNotes", required = false) String doctorReferralNotes,     // New
+                                          @RequestParam(name = "alertStaffForBooking", required = false, defaultValue = "false") boolean alertStaffForBooking,
                                           Authentication authentication,
                                           RedirectAttributes redirectAttributes) {
         try {
@@ -117,19 +129,25 @@ public class DoctorController {
                 return "redirect:/doctor/dashboard";
             }
 
-            appointmentService.saveDoctorFindings(appointmentId, findings, currentDoctor);
-            redirectAttributes.addFlashAttribute("successMessage", "Findings saved successfully for appointment ID " + appointmentId + ".");
+            appointmentService.saveDoctorFindingsAndReferral(appointmentId, findings, recommendedServiceIds, doctorReferralNotes, alertStaffForBooking, currentDoctor); // Pass new params
+
+            if (alertStaffForBooking && recommendedServiceIds != null && !recommendedServiceIds.isEmpty()) {
+                redirectAttributes.addFlashAttribute("successMessage", "Findings saved and referral (with specific services) sent to staff for appointment ID " + appointmentId + ".");
+            } else {
+                redirectAttributes.addFlashAttribute("successMessage", "Findings saved successfully for appointment ID " + appointmentId + ".");
+            }
         } catch (IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Error saving findings: " + e.getMessage());
         } catch (AccessDeniedException e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Authorization error: " + e.getMessage());
         } 
         catch (Exception e) {
-            redirectAttributes.addFlashAttribute("errorMessage", "An unexpected error occurred while saving findings.");
-            // Log e for debugging: log.error("Error saving findings for appointment {}", appointmentId, e);
+            redirectAttributes.addFlashAttribute("errorMessage", "An unexpected error occurred while saving findings: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+            e.printStackTrace(); 
         }
         return "redirect:/doctor/dashboard";
     }
+
     
     @PostMapping("/appointments/{id}/no-show")
     public String markAppointmentNoShow(@PathVariable("id") Long appointmentId, RedirectAttributes redirectAttributes) {

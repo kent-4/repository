@@ -36,6 +36,11 @@
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="booked-services-tab" data-bs-toggle="tab" data-bs-target="#booked-services" type="button" role="tab" aria-controls="booked-services" aria-selected="false">Booked Services</button>
             </li>
+            <li class="nav-item" role="presentation">
+    <button class="nav-link" id="referrals-tab" data-bs-toggle="tab" data-bs-target="#referrals" type="button" role="tab" aria-controls="referrals" aria-selected="false">Service Referrals 
+        <span class="badge bg-danger" th:if="${!#lists.isEmpty(pendingReferrals)}" th:text="${#lists.size(pendingReferrals)}"></span>
+    </button>
+</li>
              <li class="nav-item" role="presentation">
                 <button class="nav-link" id="doctors-tab" data-bs-toggle="tab" data-bs-target="#doctors" type="button" role="tab" aria-controls="doctors" aria-selected="false">Doctors</button>
             </li>
@@ -374,6 +379,112 @@
                          </div>
                 </div>
             </div>
+            
+            <div class="tab-pane fade" id="referrals" role="tabpanel" aria-labelledby="referrals-tab">
+    <div class="card">
+        <div class="card-header">Pending Service Referrals from Doctors</div>
+        <div class="card-body">
+            <div th:if="${#lists.isEmpty(pendingReferrals)}" class="alert alert-info">No pending service referrals at the moment.</div>
+            <div th:unless="${#lists.isEmpty(pendingReferrals)}" class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead>
+                        <tr>
+                            <th>Consult ID</th>
+                            <th>Patient</th>
+                            <th>Referring Doctor</th>
+                            <th>Recommended On</th>
+                            <th>Recommended Services/Notes</th>
+                            <th>Referral Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="ref : ${pendingReferrals}"> <td th:text="${ref.appointmentId}"></td>
+                            <td th:text="${ref.patientName}"></td>
+                            <td th:text="${ref.doctorName}"></td>
+                            <td th:text="${ref.serviceRecommendationTimestamp != null ? #temporals.format(ref.serviceRecommendationTimestamp, 'MMM dd, yyyy HH:mm') : '-'}"></td>
+                            <td><small th:text="${ref.recommendedServicesNotes}" style="white-space: pre-wrap;"></small></td>
+                            <td><span class="badge bg-info" th:text="${ref.internalReferralStatus}"></span></td>
+                            <td>
+    <button type="button" class="btn btn-sm btn-success mb-1" data-bs-toggle="modal" 
+            th:data-bs-target="'#directBookModal-' + ${ref.appointmentId}"
+            th:attr="data-consultation-id=${ref.appointmentId}, 
+                     data-patient-name=${ref.patientName},
+                     data-recommended-services=${ref.recommendedServicesDisplay},
+                     data-recommended-service-ids=${#strings.listJoin(ref.recommendedServiceIdsForBooking, ',')}">
+        <i class="bi bi-calendar2-plus"></i> Select Slot & Book
+    </button>
+
+    <div class="modal fade" th:id="'directBookModal-' + ${ref.appointmentId}" tabindex="-1" 
+         th:aria-labelledby="'directBookModalLabel-' + ${ref.appointmentId}" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form th:action="@{/admin/referrals/direct-book-service}" method="post">
+                    <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
+                    <input type="hidden" name="originatingConsultationId" th:value="${ref.appointmentId}" />
+                    <th:block th:each="serviceId : ${ref.recommendedServiceIdsForBooking}">
+                         <input type="hidden" name="selectedServiceIds" th:value="${serviceId}" />
+                    </th:block>
+
+                    <div class="modal-header">
+                        <h5 class="modal-title" th:id="'directBookModalLabel-' + ${ref.appointmentId}">Book Services for <span th:text="${ref.patientName}"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p><strong>Recommended:</strong> <span th:text="${ref.recommendedServicesDisplay}"></span></p>
+                        <div th:if="${ref.doctorReferralNotesDisplay != null && !#strings.isEmpty(ref.doctorReferralNotesDisplay)}">
+                            <p><strong>Doctor's Referral Notes:</strong> <small style="white-space: pre-wrap;" th:text="${ref.doctorReferralNotesDisplay}"></small></p>
+                        </div>
+                        <hr/>
+                        <div class="mb-3">
+                            <label th:for="'serviceDate-' + ${ref.appointmentId}" class="form-label">Service Date:</label>
+                            <input type="date" class="form-control form-control-sm referral-service-date-picker" 
+                                   th:id="'serviceDate-' + ${ref.appointmentId}" 
+                                   th:attr="data-target-slot-select='#serviceTimeSlot-' + ${ref.appointmentId}"
+                                   required>
+                            <div class="invalid-feedback">Please select a service date.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label th:for="'serviceTimeSlot-' + ${ref.appointmentId}" class="form-label">Available Time Slots:</label>
+                            <select class="form-select form-select-sm referral-service-time-slot" 
+                                    th:id="'serviceTimeSlot-' + ${ref.appointmentId}" 
+                                    name="serviceStartTimestamp" required disabled>
+                                <option value="">Select Date First</option>
+                            </select>
+                            <div class="invalid-feedback">Please select a time slot.</div>
+                            <small class="text-muted slot-loading-indicator d-none">Loading slots...</small>
+                        </div>
+                        </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Confirm & Book Service</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <form th:action="@{'/admin/referrals/' + ${ref.appointmentId} + '/update-status'}" method="post" class="d-inline-block mt-1">
+        <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
+        <div class="input-group input-group-sm">
+            <select name="status" class="form-select form-select-sm" style="max-width: 180px;">
+                <option value="Patient Contacted" th:selected="${ref.internalReferralStatus == 'Patient Contacted'}">Patient Contacted</option>
+                <option value="Awaiting Patient Response" th:selected="${ref.internalReferralStatus == 'Awaiting Patient Response'}">Awaiting Patient Response</option>
+                <option value="Patient Declined" th:selected="${ref.internalReferralStatus == 'Patient Declined'}">Patient Declined</option>
+                <option value="Follow-up Complete" th:selected="${ref.internalReferralStatus == 'Follow-up Complete'}">Mark Follow-up Complete</option>
+                <option value="Referral Cancelled" th:selected="${ref.internalReferralStatus == 'Referral Cancelled'}">Cancel Referral</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Update Status</button>
+        </div>
+    </form>
+</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 
              <div class="tab-pane fade" id="doctors" role="tabpanel" aria-labelledby="doctors-tab">
                   <div class="card">
@@ -502,7 +613,7 @@
                                         <td>
                                             <div class="btn-group btn-group-sm">
                                                   <a th:href="@{'/admin/staff/' + ${staff.staffRecordId} + '/services'}" class="btn btn-outline-info btn-sm" title="Manage Qualified Services">
-            <i class="bi bi-card-checklist"></i>
+            <i class="bi bi-card-checklist"></i>Select Service
         </a>
                                                  </div>
                                         </td>

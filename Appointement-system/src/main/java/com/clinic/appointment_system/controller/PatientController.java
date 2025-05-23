@@ -198,23 +198,51 @@ public class PatientController {
     // =======================
 
     @GetMapping("/book-service")
-    public String showServiceBookingForm(Model model) {
+    public String showServiceBookingForm(Model model,
+                                         @RequestParam(name = "consultationId", required = false) Long consultationId,
+                                         @RequestParam(name = "patientEmail", required = false) String patientEmail) {
         model.addAttribute("services", serviceService.getAllServices());
-        model.addAttribute("serviceAppointment", new ServiceAppointment());
+        ServiceAppointment serviceAppointment = new ServiceAppointment();
+        Patient patientToPrefill = null;
+
+        if (consultationId != null) {
+            Appointment consultation = appointmentRepository.findById(consultationId).orElse(null);
+            if (consultation != null) {
+                model.addAttribute("originatingConsultationId", consultationId);
+                model.addAttribute("recommendedServicesNotes", consultation.getDoctorReferralNotes());
+                if (consultation.getPatient() != null) {
+                    patientToPrefill = consultation.getPatient();
+                }
+            }
+        } else if (patientEmail != null) { // Fallback to patientEmail if consultationId is not present
+            patientToPrefill = patientService.getPatientByEmail(patientEmail);
+        }
+
+        if (patientToPrefill != null) {
+            serviceAppointment.setPatient(patientToPrefill); // Set the patient object
+            model.addAttribute("prefilledPatientFirstName", patientToPrefill.getFirstName());
+            model.addAttribute("prefilledPatientLastName", patientToPrefill.getLastName());
+            model.addAttribute("prefilledPatientPhoneNumber", patientToPrefill.getPhoneNumber());
+            model.addAttribute("prefilledPatientEmail", patientToPrefill.getEmail());
+             if (patientToPrefill.getDateOfBirth() != null) { // Pre-fill DoB if available
+                model.addAttribute("prefilledDateOfBirth", patientToPrefill.getDateOfBirth().toString());
+            }
+        }
+
+        model.addAttribute("serviceAppointment", serviceAppointment); // This object is for form binding by Thymeleaf if needed for other fields.
         return "book-service";
     }
 
     @PostMapping("/book-service")
     public String bookService(
-            // @ModelAttribute ServiceAppointment serviceAppointment, // We create it manually now
             @RequestParam("patientFirstName") String firstName,
             @RequestParam("patientLastName") String lastName,
             @RequestParam("patientPhoneNumber") String phoneNumber,
             @RequestParam("patientEmail") String email,
-            @RequestParam(name = "dateOfBirth", required = false) String dateOfBirthStr, // Add this
+            @RequestParam(name = "dateOfBirth", required = false) String dateOfBirthStr,
             @RequestParam("selectedServices") List<Long> selectedServiceIds,
-            // OLD: @RequestParam("appointmentDate") LocalDateTime appointmentDate,
-            @RequestParam("startTimestamp") String startTimestampStr, // NEW: Receive selected slot start time as String
+            @RequestParam("startTimestamp") String startTimestampStr,
+            @RequestParam(name = "originatingConsultationId", required = false) Long originatingConsultationId, // New param
             RedirectAttributes redirectAttributes) {
 
         LocalDateTime serviceStartTimestamp;
@@ -309,8 +337,22 @@ public class PatientController {
         serviceAppointment.setAppointmentDate(serviceStartTimestamp); // Set the validated start timestamp
         serviceAppointment.setStatus("Pending");
 
+        if (originatingConsultationId != null) {
+            serviceAppointment.setOriginatingConsultationId(originatingConsultationId);
+        }
+
         try {
-            serviceAppointmentService.createServiceAppointment(serviceAppointment);
+            ServiceAppointment createdServiceAppointment = serviceAppointmentService.createServiceAppointment(serviceAppointment);
+
+            // If it was from a referral, update the original consultation status
+            if (originatingConsultationId != null) {
+                Appointment consultation = appointmentRepository.findById(originatingConsultationId).orElse(null);
+                if (consultation != null) {
+                    consultation.setInternalReferralStatus("Services Booked"); // Or "Services Booked by Patient/Staff"
+                    consultation.setRequiresServiceBookingFollowUp(false); // Follow-up is now handled by this new service booking
+                    appointmentRepository.save(consultation);
+                }
+            }
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Error saving service appointment. Please try again.");
             // Consider logging e.getMessage() or e.printStackTrace() for debugging

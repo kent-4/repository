@@ -1,5 +1,6 @@
 package com.clinic.appointment_system.service;
 
+import com.clinic.appointment_system.dto.AdminAppointmentDTO;
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.ClinicSettings;
 import com.clinic.appointment_system.model.Doctor;
@@ -7,6 +8,8 @@ import com.clinic.appointment_system.model.Service;
 import com.clinic.appointment_system.model.ServiceAppointment;
 import com.clinic.appointment_system.model.Staff;
 import com.clinic.appointment_system.model.User;
+
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -25,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @org.springframework.stereotype.Service
 public class AdminService {
@@ -346,6 +350,43 @@ public boolean addDoctor(@Valid Doctor doctor, User userDetails, String plainPas
             return user;
         }
         return null;
+    }
+    
+    public List<AdminAppointmentDTO> getPendingServiceReferrals() {
+        // Define which statuses are considered "pending" for staff/admin action
+        List<String> pendingReferralStatuses = List.of("Pending Staff Action", "Patient Contacted", "Awaiting Patient Response");
+        // Fetch appointments that require follow-up OR are in one of the pending statuses
+        // This ensures both newly flagged and actively managed referrals are caught.
+        List<Appointment> referrals = appointmentRepository.findByInternalReferralStatusInOrderByServiceRecommendationTimestampDesc(pendingReferralStatuses);
+
+        // Alternative or complementary query:
+        // List<Appointment> requiresFollowUp = appointmentRepository.findByRequiresServiceBookingFollowUpTrueOrderByServiceRecommendationTimestampDesc();
+        // You might want to merge these lists or refine the query based on exact needs.
+        // For now, relying on internalReferralStatus is more specific.
+
+        return referrals.stream().map(AdminAppointmentDTO::new).collect(Collectors.toList());
+    }
+
+    @Transactional
+    public Appointment updateInternalReferralStatus(Long appointmentId, String newStatus, User staffOrAdminUser) {
+        // staffOrAdminUser can be used for logging/auditing who made the change if needed.
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+            .orElseThrow(() -> new EntityNotFoundException("Appointment (for referral) not found with ID: " + appointmentId));
+
+        appointment.setInternalReferralStatus(newStatus);
+
+        // If status implies completion of follow-up, set flag to false
+        if ("Services Booked by Staff/Patient".equals(newStatus) || 
+            "Patient Declined".equals(newStatus) || 
+            "Follow-up Complete".equals(newStatus) ||
+            "Referral Cancelled".equals(newStatus)) { // Added a potential "Referral Cancelled"
+            appointment.setRequiresServiceBookingFollowUp(false);
+        } else {
+            // For other active statuses like "Patient Contacted", keep follow-up true
+            appointment.setRequiresServiceBookingFollowUp(true);
+        }
+
+        return appointmentRepository.save(appointment);
     }
 
 

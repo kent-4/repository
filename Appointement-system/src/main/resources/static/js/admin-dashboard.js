@@ -701,6 +701,62 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 	
+	// Add this to admin-dashboard.js
+	document.querySelectorAll('.referral-service-date-picker').forEach(datePicker => {
+	    datePicker.addEventListener('change', function() {
+	        const selectedDate = this.value;
+	        const slotSelectId = this.dataset.targetSlotSelect;
+	        const slotSelect = document.querySelector(slotSelectId);
+	        const loadingIndicator = slotSelect.parentElement.querySelector('.slot-loading-indicator');
+
+	        if (!slotSelect) return;
+	        slotSelect.innerHTML = '<option value="">Select Date First</option>';
+	        slotSelect.disabled = true;
+
+			if (selectedDate) {
+			                    if(loadingIndicator) loadingIndicator.classList.remove('d-none');
+			                    fetch(`/api/services/available-slots?date=${selectedDate}`)
+			                        .then(response => {
+			                            if (!response.ok) {
+			                                // Try to get a more specific error message
+			                                return response.text().then(text => {
+			                                    throw new Error('Failed to load slots. Status: ' + response.status + '. Message: ' + (text || 'Server error'));
+			                                });
+			                            }
+			                            return response.json();
+			                        })
+			                        .then(slots => {
+			                            if(loadingIndicator) loadingIndicator.classList.add('d-none');
+			                            slotSelect.innerHTML = '<option value="" disabled selected>Select a Time Slot</option>';
+			                            if (slots && slots.length === 0) { // Ensure slots is an array
+			                                slotSelect.innerHTML = '<option value="" disabled>No slots available for this date</option>';
+			                            } else if (slots) { // Ensure slots is not null/undefined
+			                                slots.forEach(slot => {
+			                                    const option = document.createElement('option');
+			                                    option.value = slot.startTimestamp; // Full LocalDateTime string
+
+			                                    // --- Corrected Text Content ---
+			                                    const startFormatted = new Date(slot.startTimestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+			                                    const endFormatted = new Date(slot.endTimestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+			                                    option.textContent = `${startFormatted} - ${endFormatted} (${slot.remainingCapacity} slots left)`;
+			                                    // --- End of Correction ---
+
+			                                    slotSelect.appendChild(option);
+			                                });
+			                                slotSelect.disabled = false;
+			                            } else {
+			                                slotSelect.innerHTML = '<option value="" disabled>Error: Invalid slot data received</option>';
+			                            }
+			                        })
+			                        .catch(error => {
+			                            if(loadingIndicator) loadingIndicator.classList.add('d-none');
+			                            console.error('Error fetching service slots for admin referral:', error);
+			                            slotSelect.innerHTML = `<option value="" disabled>Error: ${error.message || 'Could not load slots'}</option>`;
+			                        });
+			                }
+			            });
+			        });
+	
 	
 
 }); // End DOMContentLoaded

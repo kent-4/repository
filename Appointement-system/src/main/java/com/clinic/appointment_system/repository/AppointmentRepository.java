@@ -21,6 +21,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findAllByStatusInAndAppointmentDateBefore(List<String> statuses, LocalDateTime cutoffDate);
     
     List<Appointment> findByPatientPatientIdOrderByAppointmentDateDesc(Long patientId);
+    
+    List<Appointment> findByRequiresServiceBookingFollowUpTrueOrderByServiceRecommendationTimestampDesc();
+
+    List<Appointment> findByInternalReferralStatusInOrderByServiceRecommendationTimestampDesc(List<String> statuses);
+
+    
 
     @Query("SELECT a FROM Appointment a WHERE a.status = 'Pending'")
     List<Appointment> findPendingAppointments();

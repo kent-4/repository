@@ -222,9 +222,14 @@ public class ServiceAppointmentService {
                 .orElseThrow(() -> new RuntimeException("Service Appointment not found: " + id));
         if (!"Confirmed".equalsIgnoreCase(appointment.getStatus())) {
             System.err.println("Attempted to mark a non-confirmed service appointment as done: ID " + id + ", Status: " + appointment.getStatus());
-            // throw new IllegalStateException("Only Confirmed appointments can be marked as Done.");
-             return appointment; // Or throw exception
+            throw new IllegalStateException("Only Confirmed service appointments can be marked as Done.");
         }
+
+        // New logic: Check if the appointment date is today
+        if (!appointment.getAppointmentDate().toLocalDate().equals(LocalDate.now())) {
+            throw new IllegalStateException("Service appointments can only be marked as 'Done' on the day of the appointment. Appointment date: " + appointment.getAppointmentDate().toLocalDate() + ", Current date: " + LocalDate.now());
+        }
+
         appointment.setStatus("Done");
         // appointment.setCompletedAt(LocalDateTime.now()); // Assuming you add this field
         serviceAppointmentRepository.save(appointment);
@@ -520,6 +525,10 @@ public class ServiceAppointmentService {
             throw new AccessDeniedException("Staff member " + completingStaff.getEmail() +
                                             " is not qualified for all services (" + serviceNamesInAppointment +
                                             ") in this appointment (ID: " + appointmentId + ").");
+        }
+        
+        if (!appointment.getAppointmentDate().toLocalDate().equals(LocalDate.now())) {
+            throw new IllegalStateException("Service appointments can only be completed and results submitted on the day of the appointment. Appointment date: " + appointment.getAppointmentDate().toLocalDate() + ", Current date: " + LocalDate.now());
         }
 
         if (!("Pending".equalsIgnoreCase(appointment.getStatus()) || "Confirmed".equalsIgnoreCase(appointment.getStatus()))) {

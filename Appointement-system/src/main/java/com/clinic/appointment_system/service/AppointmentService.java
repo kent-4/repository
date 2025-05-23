@@ -3,6 +3,7 @@ package com.clinic.appointment_system.service;
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.repository.AppointmentRepository;
+import com.clinic.appointment_system.repository.ServiceRepository;
 
 import jakarta.transaction.Transactional;
 
@@ -10,7 +11,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,6 +22,9 @@ public class AppointmentService {
 
     @Autowired
     private AppointmentRepository appointmentRepository;
+    
+    @Autowired
+    private ServiceRepository serviceRepository;
 
     public Appointment saveAppointment(Appointment appointment) {
         if (appointment.getAppointmentDate() == null) {
@@ -48,6 +54,17 @@ public class AppointmentService {
         Optional<Appointment> optionalAppointment = appointmentRepository.findById(id);
         if (optionalAppointment.isPresent()) {
             Appointment appointment = optionalAppointment.get();
+
+            // Check if the appointment is 'Confirmed'
+            if (!"Confirmed".equalsIgnoreCase(appointment.getStatus())) {
+                throw new IllegalStateException("Only 'Confirmed' appointments can be marked as 'Done'. Current status: " + appointment.getStatus());
+            }
+
+            // New logic: Check if the appointment date is today
+            if (!appointment.getAppointmentDate().toLocalDate().equals(LocalDate.now())) {
+                throw new IllegalStateException("Appointments can only be marked as 'Done' on the day of the appointment. Appointment date: " + appointment.getAppointmentDate().toLocalDate() + ", Current date: " + LocalDate.now());
+            }
+
             appointment.setStatus("Done");
             appointment.setCompletedAt(LocalDateTime.now());
             return appointmentRepository.save(appointment);
@@ -75,6 +92,45 @@ public class AppointmentService {
             return appointmentRepository.save(appointment);
         }
         throw new IllegalArgumentException("Appointment not found with ID: " + id);
+    }
+    
+    
+    @Transactional
+    public Appointment saveDoctorFindingsAndReferral(Long appointmentId, String findings, List<Long> recommendedServiceIds, String doctorReferralNotes, boolean alertStaffForBooking, Doctor currentDoctor) {
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Appointment not found with ID: " + appointmentId));
+
+        if (currentDoctor != null && !appointment.getDoctor().getDoctorId().equals(currentDoctor.getDoctorId())) {
+            throw new AccessDeniedException("You are not authorized to add findings to this appointment.");
+        }
+
+        String status = appointment.getStatus();
+        if (!("Confirmed".equalsIgnoreCase(status))) {
+            throw new IllegalStateException("Findings and referrals can only be processed for 'Confirmed' appointments. Current status: " + status);
+        }
+
+        appointment.setDoctorFindings(findings);
+        appointment.setDoctorReferralNotes(doctorReferralNotes);
+
+        List<com.clinic.appointment_system.model.Service> servicesToRecommend = new ArrayList<>();
+        if (recommendedServiceIds != null && !recommendedServiceIds.isEmpty()) {
+            servicesToRecommend = serviceRepository.findAllById(recommendedServiceIds);
+        }
+        appointment.setRecommendedServices(servicesToRecommend); // Set the list of Service entities
+
+        if (alertStaffForBooking && !servicesToRecommend.isEmpty()) {
+            appointment.setRequiresServiceBookingFollowUp(true);
+            appointment.setInternalReferralStatus("Pending Staff Action");
+            appointment.setServiceRecommendationTimestamp(LocalDateTime.now());
+        } else if (alertStaffForBooking && servicesToRecommend.isEmpty()) {
+            // If alert is checked but no services selected, it's ambiguous.
+            // Maybe set requiresServiceBookingFollowUp to false or a specific status.
+            // For now, we'll only make it a pending follow-up if services ARE recommended.
+            appointment.setRequiresServiceBookingFollowUp(false); 
+        }
+        // If alertStaffForBooking is false, don't change existing follow-up flags unless explicitly needed.
+
+        return appointmentRepository.save(appointment);
     }
     
     /**
