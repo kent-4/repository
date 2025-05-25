@@ -5,6 +5,7 @@ import com.clinic.appointment_system.dto.ServiceAppointmentDTO; // Keep
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.Patient;
+import com.clinic.appointment_system.model.ReferralStatus;
 import com.clinic.appointment_system.model.Service;
 import com.clinic.appointment_system.model.ServiceAppointment;
 import com.clinic.appointment_system.model.Staff;
@@ -16,12 +17,14 @@ import com.clinic.appointment_system.repository.StaffRepository;
 import com.clinic.appointment_system.service.AdminService;
 import com.clinic.appointment_system.service.AppointmentService;
 import com.clinic.appointment_system.service.EmailService;
+import com.clinic.appointment_system.service.ReferralService;
 import com.clinic.appointment_system.service.ServiceAppointmentService;
 import com.clinic.appointment_system.service.ServiceService;
 import com.clinic.appointment_system.service.StaffService;
 // --- New DTO Imports ---
 import com.clinic.appointment_system.dto.AdminAppointmentDTO;
 import com.clinic.appointment_system.dto.AdminDoctorDTO;
+import com.clinic.appointment_system.dto.AdminDoctorReferralDTO;
 import com.clinic.appointment_system.dto.AdminServiceDTO;
 import com.clinic.appointment_system.dto.AdminStaffDTO;
 import com.clinic.appointment_system.dto.AdminUserDTO;
@@ -94,6 +97,9 @@ public class AdminController {
     
     @Autowired
     private EmailService emailService;
+    
+    @Autowired
+    private ReferralService referralService;
 
 
     // =============================================
@@ -122,6 +128,10 @@ public class AdminController {
         model.addAttribute("settings", adminService.getAllSettings()); // Keep as is
         model.addAttribute("admins", adminUserDTOs); // Use DTO list for Admins tab
         model.addAttribute("staffMembers", staffDTOs);
+        
+        List<AdminDoctorReferralDTO> doctorReferrals = referralService.getAllDoctorReferralsForAdmin();
+        model.addAttribute("doctorReferrals", doctorReferrals);
+        model.addAttribute("allReferralStatuses", ReferralStatus.values()); // For status update dropdown
 
         // Initial rendering data for specific tabs (using DTOs)
         model.addAttribute("appointments", appointmentDTOs); // Use DTO list
@@ -161,6 +171,40 @@ public class AdminController {
 
 
         return "admin-dashboard"; // Renders the main dashboard HTML
+    }
+    
+    @PostMapping("/admin/appointments/{id}/reconfirm")
+    public String reconfirmMissedAppointment(
+            @PathVariable Long id,
+            @RequestParam("newAppointmentDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime newAppointmentDate,
+            @RequestParam(name = "newReason", required = false) String newReason,
+            RedirectAttributes redirectAttributes) {
+
+        boolean success = adminService.reconfirmMissedAppointment(id, newAppointmentDate, newReason);
+        if (success) {
+            redirectAttributes.addFlashAttribute("successMessage", "Appointment ID " + id + " has been reconfirmed for the new date/time.");
+        } else {
+            redirectAttributes.addFlashAttribute("errorMessage", "Failed to reconfirm appointment ID " + id + ". It might not be in a 'Missed' or 'No Show' state, or the new date is invalid.");
+        }
+        return "redirect:/admin/dashboard#appointments";
+    }
+    
+ // ADD THIS: Endpoint for admin to update doctor referral status
+    @PostMapping("/admin/doctor-referrals/{referralId}/update-status")
+    public String updateDoctorReferralStatus(@PathVariable Long referralId,
+                                           @RequestParam ReferralStatus status,
+                                           @RequestParam(required = false) String adminNotes, // Optional notes
+                                           RedirectAttributes redirectAttributes) {
+        try {
+            referralService.updateReferralStatusByAdmin(referralId, status, adminNotes);
+            redirectAttributes.addFlashAttribute("successMessage", "Status for Doctor Referral ID " + referralId + " updated to '" + status + "'.");
+        } catch (EntityNotFoundException enfe) {
+            redirectAttributes.addFlashAttribute("errorMessage", enfe.getMessage());
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Error updating doctor referral status: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return "redirect:/admin/dashboard#doctor-referrals"; // Redirect to the new tab
     }
     
  // Helper method if not already present and globally accessible

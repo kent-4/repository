@@ -53,7 +53,8 @@ public class ServiceAppointmentService {
     @Autowired
     private StaffRepository staffRepository;
     
-    @Autowired private ServiceResultRepository serviceResultRepository;
+    @Autowired 
+    private ServiceResultRepository serviceResultRepository;
     
     public static final int MAX_CONCURRENT_SERVICES_PER_SLOT = 3; // Example: Clinic can handle 3 services concurrently per slot
     public static final int SERVICE_SLOT_DURATION_HOURS = 1; // Assuming 1-hour slots for services
@@ -166,32 +167,62 @@ public class ServiceAppointmentService {
 
     // --- Status Change Methods with Email ---
 
+    @Transactional // Good practice for methods that modify data
     public ServiceAppointment confirmAppointment(Long id) {
         ServiceAppointment appointment = serviceAppointmentRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Service Appointment not found: " + id));
+                .orElseThrow(() -> new EntityNotFoundException("Service Appointment not found: " + id));
+        
         if (!"Pending".equalsIgnoreCase(appointment.getStatus())) {
             System.err.println("Attempted to confirm a non-pending service appointment: ID " + id + ", Status: " + appointment.getStatus());
-            // Optional: throw exception or just return the appointment as is
-            // throw new IllegalStateException("Only Pending appointments can be confirmed.");
-             return appointment; // Or return null/throw exception
+            return appointment; 
         }
         appointment.setStatus("Confirmed");
-        serviceAppointmentRepository.save(appointment);
+        ServiceAppointment confirmedAppointment = serviceAppointmentRepository.save(appointment);
 
-        // Send confirmation email
+        // Send confirmation email with fee information
         try {
             String subject = "Your Service Appointment is Confirmed";
-            String serviceNames = appointment.getServices().stream().map(com.clinic.appointment_system.model.Service::getName).collect(Collectors.joining(", "));
-            String text = "Dear " + appointment.getPatient().getFirstName() + ",\n\nYour service appointment for " + serviceNames + " on " +
-                    appointment.getAppointmentDate().format(DateTimeFormatter.ofPattern("MMM dd, yyyy 'at' HH:mm")) + " is confirmed.";
-            emailService.sendEmail(appointment.getPatient().getEmail(), subject, text);
+            String patientName = confirmedAppointment.getPatient() != null ? confirmedAppointment.getPatient().getFirstName() : "Patient";
+            String serviceNames = "N/A";
+            double totalServiceFee = 0.0;
+
+            if (confirmedAppointment.getServices() != null && !confirmedAppointment.getServices().isEmpty()) {
+                serviceNames = confirmedAppointment.getServices().stream()
+                                  .map(com.clinic.appointment_system.model.Service::getName)
+                                  .collect(Collectors.joining(", "));
+                totalServiceFee = confirmedAppointment.getServices().stream()
+                                   .mapToDouble(s -> s.getPriceserviceFee() != null ? s.getPriceserviceFee() : 0.0)
+                                   .sum();
+            }
+            
+            String appointmentTime = confirmedAppointment.getAppointmentDate().format(DateTimeFormatter.ofPattern("EEEE, MMMM dd, yyyy 'at' hh:mm a"));
+
+            StringBuilder emailText = new StringBuilder();
+            emailText.append("Dear ").append(patientName).append(",\n\n");
+            emailText.append("Your service appointment for: ").append(serviceNames).append("\n");
+            emailText.append("Scheduled on: ").append(appointmentTime).append(" is confirmed.\n\n");
+
+            if (totalServiceFee > 0) {
+                emailText.append("Total Service Fee: PHP ").append(String.format("%,.2f", totalServiceFee)).append(".\n");
+                emailText.append("Please be prepared to settle this amount at the clinic.\n\n");
+            } else {
+                emailText.append("Please inquire at the clinic regarding any applicable fees.\n\n");
+            }
+            
+            emailText.append("Thank you for choosing Our Clinic.");
+            
+            if (confirmedAppointment.getPatient() != null && confirmedAppointment.getPatient().getEmail() != null) {
+                emailService.sendEmail(confirmedAppointment.getPatient().getEmail(), subject, emailText.toString());
+            } else {
+                 System.err.println("Cannot send confirmation email: Patient or patient email is null for service appointment ID " + id);
+            }
         } catch (Exception e) {
              System.err.println("Failed to send confirmation email for service appointment " + id + ": " + e.getMessage());
-             // Don't throw error here, booking is confirmed, but log failure
         }
-        return appointment;
+        return confirmedAppointment;
     }
 
+    @Transactional
     public ServiceAppointment cancelAppointment(Long id) {
         ServiceAppointment appointment = serviceAppointmentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Service Appointment not found: " + id));
@@ -217,6 +248,7 @@ public class ServiceAppointmentService {
         return appointment;
     }
 
+    @Transactional
     public ServiceAppointment markAppointmentDone(Long id) {
         ServiceAppointment appointment = serviceAppointmentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Service Appointment not found: " + id));

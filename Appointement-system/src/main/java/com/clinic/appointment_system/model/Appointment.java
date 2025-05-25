@@ -30,7 +30,6 @@ public class Appointment {
 
     // Store the exact start time of the appointment (hourly slot start)
     @NotNull(message = "Appointment date and time are required")
-    @FutureOrPresent(message = "Appointment date must be in the present or future") // Allow booking for today
     @Column(nullable = false)
     private LocalDateTime appointmentDate;
 

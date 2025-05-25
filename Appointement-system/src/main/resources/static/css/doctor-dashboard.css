@@ -92,3 +92,109 @@
     border-radius: 0.25rem;
     margin-top: 0.5rem;
 }
+
+.referral-fields {
+    border: 1px solid #e0e0e0;
+    border-radius: 0.375rem; /* Match Bootstrap's default */
+    padding: 1rem;
+    margin-top: 1rem;
+    background-color: #f9f9f9;
+    transition: border-left-color 0.3s ease-in-out; /* Smooth transition for active state */
+}
+
+.referral-fields-active {
+    border-left: 4px solid #0d6efd; /* Bootstrap primary color, or use your theme's var */
+    background-color: #f5faff; /* Slightly tinted background for active section */
+}
+
+.referral-fields h6.text-muted {
+    font-size: 0.9rem;
+    font-weight: 500;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px dashed #ced4da;
+}
+
+.service-checkbox-container.is-invalid {
+    border-color: var(--bs-danger); /* Bootstrap danger color for border */
+    box-shadow: 0 0 0 0.25rem rgba(var(--bs-danger-rgb), 0.25); /* Bootstrap invalid focus shadow */
+}
+
+.form-label-sm { /* Already in your HTML, ensure it's styled if not by Bootstrap */
+    font-size: 0.875em;
+    font-weight: 500;
+}
+/* Styles for Patient History Modal in doctor-dashboard.css */
+#patientHistoryModal .modal-body {
+    background-color: #f4f7f9; /* Lighter grey for the main modal body background */
+    padding: 1rem; /* Add some padding to the modal body */
+}
+
+.patient-history-sections .history-section {
+    margin-bottom: 1.5rem; /* Space between Consultation and Service sections */
+}
+
+.patient-history-sections .section-header {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: #343a40; /* Darker text for headers */
+    background-color: #e9ecef !important; /* Light background for section headers */
+    /* border-bottom: 1px solid #dee2e6; */ /* Already has border from list-group */
+}
+.patient-history-sections .section-header i {
+    font-size: 1.2em; /* Slightly larger icons in section headers */
+    vertical-align: text-bottom;
+}
+
+
+.history-item-card {
+    background-color: #fff; /* White background for individual items */
+    border: 1px solid #dee2e6 !important; /* Ensure border is visible */
+    border-radius: .375rem; /* Standard Bootstrap border-radius */
+    margin-bottom: 0.75rem !important; /* Space between items */
+    box-shadow: 0 .125rem .25rem rgba(0,0,0,.075) !important; /* Subtle shadow */
+}
+.history-item-card:last-child {
+    margin-bottom: 0 !important;
+}
+
+
+.history-item-card .item-date { /* Was item-title, changed to reflect it's a date */
+    font-size: 0.95rem; /* Slightly smaller date line */
+    font-weight: 500;
+    color: #495057;
+}
+
+.history-item-card p {
+    font-size: 0.9rem; /* Standardize paragraph text size */
+    margin-bottom: 0.3rem; /* Reduce space below paragraphs */
+}
+.history-item-card p strong {
+    color: #212529; /* Darker text for emphasized parts */
+}
+
+.findings-preview-modal {
+    white-space: pre-wrap;
+    font-size: 0.85em;
+    background-color: #f8f9fa !important; /* Lightest grey for findings box */
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #e9ecef;
+    border-radius: 0.25rem;
+    margin-top: 0.25rem;
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+/* Ensure list-group-flush items don't have top/bottom borders from list-group itself */
+.list-group-flush .list-group-item {
+    border-left-width: 0;
+    border-right-width: 0;
+    border-top-width: 0; /* remove individual top borders */
+}
+.list-group-flush .list-group-item:first-child {
+   border-top-left-radius: 0; /* Align with section header if header is rounded */
+   border-top-right-radius: 0;
+}
+.list-group-flush .list-group-item:last-child {
+    border-bottom-width: 0; /* No bottom border for the last item in a flush group */
+}

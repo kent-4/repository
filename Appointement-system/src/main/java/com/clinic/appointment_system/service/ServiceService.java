@@ -22,9 +22,11 @@ public class ServiceService {
     }
 
     // Get service by ID
-    public Optional<com.clinic.appointment_system.model.Service> getServiceById(Long id) {
-        return serviceRepository.findById(id);
-    }
+    
+    
+    public List<com.clinic.appointment_system.model.Service> getServicesByIds(List<Long> ids) {
+            return serviceRepository.findAllById(ids);
+         }
 
     // Save or update a service
     public void saveService(com.clinic.appointment_system.model.@Valid Service service) {

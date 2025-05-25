@@ -251,6 +251,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const appointmentsTableBody = document.getElementById('appointments-table-body');
     const resetApptFiltersBtn = appointmentsTabPane?.querySelector('#reset-filters-btn'); // Scope query
 	const quickFilterContainer = document.getElementById('appointment-quick-filters'); // Get the quick filter container
+	
+	const filterStartDateInput = document.getElementById('filter-start-date');
+	   const filterEndDateInput = document.getElementById('filter-end-date');
+	   const filterDateErrorDiv = document.createElement('div'); // Create an error message div
+	   filterDateErrorDiv.className = 'text-danger small mt-1';
+	   filterDateErrorDiv.style.display = 'none';
 
 	    // Function to calculate dates for period filters
 	    function getDateRange(period) {
@@ -316,10 +322,39 @@ document.addEventListener('DOMContentLoaded', function () {
 
 	    // --- (Rest of your admin-dashboard.js code) ---
 
-    function initializeAppointmentFilters() {
-        console.log("Initializing appointment filters...");
-        // Add setup for JS date pickers here if needed
-    }
+		function initializeAppointmentFilters() {
+		        console.log("Initializing appointment filters...");
+
+		        // Insert the error message div after the end date input's parent or a suitable location
+		        if (filterEndDateInput && filterEndDateInput.parentElement) {
+		            filterEndDateInput.parentElement.appendChild(filterDateErrorDiv);
+		        }
+
+
+		        function validateDateRange() {
+		            if (filterStartDateInput && filterEndDateInput && filterDateErrorDiv) {
+		                const startDate = filterStartDateInput.value;
+		                const endDate = filterEndDateInput.value;
+
+		                filterDateErrorDiv.style.display = 'none'; // Hide by default
+		                filterDateErrorDiv.textContent = '';
+		                filterStartDateInput.classList.remove('is-invalid');
+		                filterEndDateInput.classList.remove('is-invalid');
+
+		                if (startDate && endDate && endDate < startDate) {
+		                    filterDateErrorDiv.textContent = 'End date cannot be earlier than start date.';
+		                    filterDateErrorDiv.style.display = 'block';
+		                    filterStartDateInput.classList.add('is-invalid');
+		                    filterEndDateInput.classList.add('is-invalid');
+		                    return false; // Indicate validation failure
+		                }
+		            }
+		            return true; // Indicate validation success or not applicable
+		        }
+
+		        filterStartDateInput?.addEventListener('change', validateDateRange);
+		        filterEndDateInput?.addEventListener('change', validateDateRange);
+		    }
 
     async function fetchAndRenderAppointments(params = {}) {
         const query = new URLSearchParams(params).toString();
@@ -346,98 +381,170 @@ document.addEventListener('DOMContentLoaded', function () {
 	        return;
 	    }
 
-		const now = new Date(); // Make sure 'now' is defined here
-		    const csrfToken = document.querySelector('input[name="_csrf"]')?.value;
-		    const csrfParamName = document.querySelector('input[name="_csrf"]')?.name || '_csrf';
+	    const now = new Date();
+	    const csrfToken = document.querySelector('input[name="_csrf"]')?.value || document.querySelector('meta[name="_csrf"]')?.content;
+	    const csrfParamName = document.querySelector('input[name="_csrf"]')?.name || document.querySelector('meta[name="_csrf_parameter"]')?.content || '_csrf';
 
-		    appointments.forEach(appointment => {
-		        const appointmentDateObj = new Date(appointment.appointmentDate);
-		        const isPast = appointmentDateObj < now; // Calculate if past
-		        const status = appointment.status || 'Unknown';
-		        const finalStatuses = ['Done', 'Cancelled', 'Rejected', 'Missed', 'No Show']; // Define final statuses
 
-		        const appointmentDate = formatDate(appointment.appointmentDate);
-		        const createdAtDate = formatDate(appointment.createdAt);
+	    appointments.forEach(appointment => {
+	        const appointmentDateObj = new Date(appointment.appointmentDate);
+	        const isPast = appointmentDateObj < now;
+	        const status = appointment.status || 'Unknown';
+	        const finalStatuses = ['Done', 'Cancelled', 'Rejected']; // Missed & No Show are now actionable for reconfirm
 
-		        // --- MODIFICATION START: Add Missed/No Show to statusClass logic ---
-		        let statusClass = 'bg-dark'; // Default for unknown
-		        const lowerStatus = status.toLowerCase();
-		        if (lowerStatus === 'pending') statusClass = 'bg-warning text-dark';
-		        else if (lowerStatus === 'confirmed') statusClass = 'bg-primary';
-		        else if (lowerStatus === 'done') statusClass = 'bg-success';
-		        else if (lowerStatus === 'cancelled') statusClass = 'bg-danger';
-		        else if (lowerStatus === 'rejected') statusClass = 'bg-secondary'; // Assuming Rejected exists
-		        else if (lowerStatus === 'missed') statusClass = 'bg-secondary text-muted'; // Style for Missed
-		        else if (lowerStatus === 'no show') statusClass = 'bg-info text-dark';   // Style for No Show
-		        // --- MODIFICATION END ---
+	        const appointmentDate = formatDate(appointment.appointmentDate);
+	        const createdAtDate = formatDate(appointment.createdAt);
 
-		        let actionsHtml = '<div class="btn-group btn-group-sm" role="group">';
+	        let statusClass = 'bg-dark';
+	        const lowerStatus = status.toLowerCase();
+	        if (lowerStatus === 'pending') statusClass = 'bg-warning text-dark';
+	        else if (lowerStatus === 'confirmed') statusClass = 'bg-primary';
+	        else if (lowerStatus === 'done') statusClass = 'bg-success';
+	        else if (lowerStatus === 'cancelled') statusClass = 'bg-danger';
+	        else if (lowerStatus === 'rejected') statusClass = 'bg-secondary';
+	        else if (lowerStatus === 'missed') statusClass = 'bg-secondary text-muted';
+	        else if (lowerStatus === 'no show') statusClass = 'bg-info text-dark';
 
-		        // --- MODIFICATION START: Wrap actions and add No Show button ---
-		        // Only show actions if status is NOT final
-		        if (!finalStatuses.includes(status)) {
-		            // Confirm Button: Pending AND Future
-		            if (status === 'Pending' && !isPast) { // Add !isPast check
-		                actionsHtml += `<form method="POST" action="/admin/confirm/${appointment.appointmentId}" style="display:inline; margin-right: 2px;">`;
-		                actionsHtml += `<input type="hidden" name="${csrfParamName}" value="${csrfToken}"/>`;
-		                actionsHtml += `<button type="submit" class="btn btn-outline-success btn-sm" title="Confirm"><i class="bi bi-check-lg me-1"></i>Confirm</button></form>`;
+	        let actionsHtml = '<div class="btn-group btn-group-sm" role="group">';
+
+	        if (!finalStatuses.includes(status)) {
+	            if (status === 'Pending' && !isPast) {
+	                actionsHtml += `<form method="POST" action="/admin/confirm/${appointment.appointmentId}" style="display:inline; margin-right: 2px;">`;
+	                actionsHtml += `<input type="hidden" name="${csrfParamName}" value="${csrfToken}"/>`;
+	                actionsHtml += `<button type="submit" class="btn btn-outline-success btn-sm" title="Confirm"><i class="bi bi-check-lg me-1"></i>Confirm</button></form>`;
+	            }
+	            if (status === 'Confirmed' && !appointmentDateObj.toLocaleDateString().isAfter(new Date().toLocaleDateString())) { // Check if appointment date is not in the future
+	                 if (appointment.appointmentDate.toLocalDate().isAfter(LocalDate.now())) { // Check if appointment date is not in the future
+	                actionsHtml += `<form method="POST" action="/admin/done/${appointment.appointmentId}" style="display:inline; margin-right: 2px;">`;
+	                actionsHtml += `<input type="hidden" name="${csrfParamName}" value="${csrfToken}"/>`;
+	                actionsHtml += `<button type="submit" class="btn btn-outline-primary btn-sm" title="Mark Done"><i class="bi bi-check-circle-fill me-1"></i>Done</button></form>`;
+	                 }
+	            }
+	            if (status === 'Confirmed' && isPast) {
+	                 actionsHtml += `<form method="POST" action="/admin/appointments/no-show/${appointment.appointmentId}" style="display:inline; margin-left: 2px;">`;
+	                 actionsHtml += `<input type="hidden" name="${csrfParamName}" value="${csrfToken}"/>`;
+	                 actionsHtml += `<button type="submit" class="btn btn-outline-info btn-sm" title="Mark No Show" onclick="return confirm('Mark this appointment as No Show?');"><i class="bi bi-person-x-fill me-1"></i>No Show</button></form>`;
+	            }
+	             if ((status === 'Pending' || status === 'Confirmed') && !isPast) {
+	                 actionsHtml += `<form method="POST" action="/admin/cancel/${appointment.appointmentId}" style="display:inline; margin-left: 2px;">`;
+	                 actionsHtml += `<input type="hidden" name="${csrfParamName}" value="${csrfToken}"/>`;
+	                 actionsHtml += `<button type="submit" class="btn btn-outline-danger btn-sm" title="Cancel" onclick="return confirm('Cancel this appointment?');"><i class="bi bi-x-lg me-1"></i>Cancel</button></form>`;
+	            }
+	            // Add Reconfirm button for 'Missed' or 'No Show' appointments
+	            if (status === 'Missed' ) {
+	                actionsHtml += `<button type="button" class="btn btn-outline-warning btn-sm reconfirm-missed-btn" 
+	                                         data-bs-toggle="modal" data-bs-target="#reconfirmAppointmentModal"
+	                                         data-appointment-id="${appointment.appointmentId}"
+	                                         data-patient-name="${appointment.patientName || 'N/A'}"
+	                                         data-original-date="${appointment.appointmentDate}"
+	                                         data-original-reason="${appointment.reason || ''}"
+	                                         title="Reschedule & Reconfirm">
+	                                    <i class="bi bi-calendar2-event me-1"></i> Reconfirm
+	                                 </button>`;
+	            }
+
+	            if (isPast && status === 'Pending') {
+	                 actionsHtml += `<small class="text-muted ms-2">(Past)</small>`;
+	            }
+	        } else {
+	             actionsHtml += `<small class="text-muted ms-2">(${status})</small>`;
+	        }
+	        actionsHtml += '</div>';
+
+	        let rowClass = '';
+	        if (finalStatuses.includes(status)) {
+	           rowClass = 'class="table-light text-muted opacity-75"';
+	        } else if (isPast && (status === 'Pending' || status === 'Confirmed')) { // Only dim if past AND still actionable
+	             rowClass = 'class="table-secondary text-muted"';
+	        }
+
+
+	        const patientName = appointment.patientName || 'N/A';
+	        const doctorName = appointment.doctorName || 'N/A';
+	        const formattedApptDate = appointmentDate || 'N/A';
+	        const formattedCreatedAt = createdAtDate || '-';
+
+	        const row = `
+	            <tr ${rowClass}>
+	                <td>${appointment.appointmentId || 'N/A'}</td>
+	                <td>${patientName}</td>
+	                <td>${doctorName}</td>
+	                <td>${formattedApptDate}</td>
+	                <td><span class="badge rounded-pill ${statusClass}">${status}</span></td>
+	                <td>${formattedCreatedAt}</td>
+	                <td>${actionsHtml}</td>
+	            </tr>`;
+	        appointmentsTableBody.insertAdjacentHTML('beforeend', row);
+	    });
+		}
+		
+		const appointmentsTableBodyForDelegation = document.getElementById('appointments-table-body');
+		if (appointmentsTableBodyForDelegation) {
+		    appointmentsTableBodyForDelegation.addEventListener('click', function(event) {
+		        const button = event.target.closest('.reconfirm-missed-btn');
+		        if (button) {
+		            const appointmentId = button.dataset.appointmentId;
+		            const patientName = button.dataset.patientName;
+		            const originalReason = button.dataset.originalReason;
+
+		            const modalForm = document.getElementById('reconfirmAppointmentForm');
+		            const modalLabel = document.getElementById('reconfirmAppointmentModalLabel');
+		            const patientNameSpan = document.getElementById('reconfirmPatientName');
+		            const appointmentIdInput = document.getElementById('reconfirmAppointmentId'); // This is for the hidden input
+		            const newReasonInput = document.getElementById('newReason');
+		            const newDateInput = document.getElementById('newAppointmentDate');
+
+		            if (!appointmentId || appointmentId === "undefined") { // Check if appointmentId is valid
+		                console.error("Error: Reconfirm button clicked, but appointmentId is missing or undefined. Button's dataset:", button.dataset);
+		                // Optionally, prevent the modal from showing or disable submission if critical data is missing.
+		                // You might want to display an alert to the user here.
+		                if (modalForm) { // Prevent submission if ID is bad
+		                     modalForm.onsubmit = function(submitEvent) {
+		                         submitEvent.preventDefault();
+		                         alert("Cannot reconfirm: Appointment ID is missing. Please refresh and try again.");
+		                         // Optionally hide the modal
+		                         var reconfirmModalInstance = bootstrap.Modal.getInstance(document.getElementById('reconfirmAppointmentModal'));
+		                         if (reconfirmModalInstance) {
+		                            reconfirmModalInstance.hide();
+		                         }
+		                         return false;
+		                     };
+		                }
+		                return; // Stop further processing for this click
+		            } else {
+		                if (modalForm) modalForm.onsubmit = null; // Clear any previous onsubmit override
 		            }
-		            // Mark Done Button: Confirmed (Past or Future allowed)
-		            if (status === 'Confirmed') { // No change needed here based on requirement
-		                actionsHtml += `<form method="POST" action="/admin/done/${appointment.appointmentId}" style="display:inline; margin-right: 2px;">`;
-		                actionsHtml += `<input type="hidden" name="${csrfParamName}" value="${csrfToken}"/>`;
-		                actionsHtml += `<button type="submit" class="btn btn-outline-primary btn-sm" title="Mark Done"><i class="bi bi-check-circle-fill me-1"></i>Done</button></form>`;
+
+		            if (modalForm) {
+		                modalForm.action = `/admin/appointments/${appointmentId}/reconfirm`;
 		            }
-		            // *** ADD No Show Button: Confirmed AND Past ***
-		            if (status === 'Confirmed' && isPast) {
-		                 actionsHtml += `<form method="POST" action="/admin/appointments/no-show/${appointment.appointmentId}" style="display:inline; margin-left: 2px;">`; // Use correct endpoint
-		                 actionsHtml += `<input type="hidden" name="${csrfParamName}" value="${csrfToken}"/>`;
-		                 actionsHtml += `<button type="submit" class="btn btn-outline-info btn-sm" title="Mark No Show" onclick="return confirm('Mark this appointment as No Show?');"><i class="bi bi-person-x-fill me-1"></i>No Show</button></form>`;
+		            if (modalLabel) {
+		                modalLabel.textContent = `Reconfirm Appointment ID: ${appointmentId}`;
 		            }
-		            // Cancel Button: Pending/Confirmed AND Future
-		            if ((status === 'Pending' || status === 'Confirmed') && !isPast) { // Add !isPast check
-		                 actionsHtml += `<form method="POST" action="/admin/cancel/${appointment.appointmentId}" style="display:inline; margin-left: 2px;">`;
-		                 actionsHtml += `<input type="hidden" name="${csrfParamName}" value="${csrfToken}"/>`;
-		                 actionsHtml += `<button type="submit" class="btn btn-outline-danger btn-sm" title="Cancel" onclick="return confirm('Cancel this appointment?');"><i class="bi bi-x-lg me-1"></i>Cancel</button></form>`;
+		            if (patientNameSpan) {
+		                patientNameSpan.textContent = patientName;
 		            }
-		            // Past indicator if confirm/cancel might be hidden
-		            if (isPast && status === 'Pending') { // Add past indicator check
-		                 actionsHtml += `<small class="text-muted ms-2">(Past)</small>`;
+		            if (appointmentIdInput) { // Ensure the hidden input field for 'appointmentId' in the form gets set
+		                appointmentIdInput.value = appointmentId;
 		            }
-		        } else {
-		             // Display the final status text if no actions are available
-		             actionsHtml += `<small class="text-muted ms-2">(${status})</small>`;
+		            if (newReasonInput) {
+		                newReasonInput.value = originalReason;
+		            }
+
+		            // Set min for datetime-local to current time
+		            const now = new Date();
+		            const offset = now.getTimezoneOffset() * 60000; //offset in milliseconds
+		            const localISOTime = (new Date(now - offset)).toISOString().slice(0,16);
+		            if (newDateInput) {
+		                newDateInput.min = localISOTime;
+		                newDateInput.value = ''; // Clear previous value
+		            }
+		            // Bootstrap will handle showing the modal via data-bs-toggle attributes.
+		            // This code just ensures the modal is populated correctly before it's shown.
 		        }
-		        // --- MODIFICATION END ---
-		        actionsHtml += '</div>';
-
-		        // --- MODIFICATION START: Add conditional row class ---
-		        let rowClass = '';
-		        if (finalStatuses.includes(status)) {
-		            rowClass = 'class="table-light text-muted opacity-75"'; // Finalized status style
-		        } else if (isPast) {
-		             rowClass = 'class="table-secondary text-muted"'; // Actionable, but past
-		        }
-		        // --- MODIFICATION END ---
-
-		        const patientName = appointment.patientName || 'N/A';
-		        const doctorName = appointment.doctorName || 'N/A';
-		        const formattedApptDate = appointmentDate || 'N/A';
-		        const formattedCreatedAt = createdAtDate || '-';
-
-		        const row = `
-		            <tr ${rowClass}> 
-		                <td>${appointment.appointmentId || 'N/A'}</td>
-		                <td>${patientName}</td>
-		                <td>${doctorName}</td>
-		                <td>${formattedApptDate}</td>
-		                <td><span class="badge rounded-pill ${statusClass}">${status}</span></td>
-		                <td>${formattedCreatedAt}</td>
-		                <td>${actionsHtml}</td>
-		            </tr>`;
-		        appointmentsTableBody.insertAdjacentHTML('beforeend', row);
 		    });
 		}
+		
     // --- Booked Services Tab Specific Logic ---
     const bookedServicesTabPane = document.getElementById('booked-services');
     const bookedServicesTabEl = document.getElementById('booked-services-tab');
@@ -756,7 +863,74 @@ document.addEventListener('DOMContentLoaded', function () {
 			                }
 			            });
 			        });
-	
+					// Event Listener for Admin Emailing Referral Letter
+					    document.body.addEventListener('click', function(event) {
+					        if (event.target.matches('.admin-email-referral-btn') || event.target.closest('.admin-email-referral-btn')) {
+					            const button = event.target.closest('.admin-email-referral-btn');
+					            const referralId = button.dataset.referralId;
+					            const patientEmail = button.dataset.patientEmail; // Pre-fill with patient's email
+					            const patientName = button.dataset.patientName;
+
+					            const recipientEmail = prompt(`Enter email to send referral letter for ${patientName} (Ref ID: ${referralId}):`, patientEmail || '');
+
+					            if (recipientEmail && referralId) {
+					                // Create a temporary form to submit the POST request
+					                const emailForm = document.createElement('form');
+					                emailForm.method = 'POST';
+					                // IMPORTANT: The endpoint for admin to email might be different, or you might reuse the doctor's one if permissions allow.
+					                // For now, assuming reuse of doctor's endpoint. If it needs to be specific for admin, change this.
+					                emailForm.action = `/doctor/referral/${referralId}/letter/email`; // Using existing doctor endpoint
+					                emailForm.style.display = 'none';
+
+					                const csrfTokenInput = document.querySelector('meta[name="_csrf"]'); // Assuming you have CSRF meta tags
+					                const csrfHeaderInput = document.querySelector('meta[name="_csrf_parameter"]');
+
+					                if (csrfTokenInput && csrfHeaderInput) {
+					                    const csrfInput = document.createElement('input');
+					                    csrfInput.type = 'hidden';
+					                    csrfInput.name = csrfHeaderInput.getAttribute('content');
+					                    csrfInput.value = csrfTokenInput.getAttribute('content');
+					                    emailForm.appendChild(csrfInput);
+					                } else {
+					                    console.warn('CSRF meta tags not found for admin email referral. Submission might fail.');
+					                }
+
+					                const emailField = document.createElement('input');
+					                emailField.type = 'hidden';
+					                emailField.name = 'recipientEmail';
+					                emailField.value = recipientEmail;
+					                emailForm.appendChild(emailField);
+
+					                document.body.appendChild(emailForm);
+					                
+					                // Provide visual feedback on the button
+					                const originalButtonText = button.innerHTML;
+					                button.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Sending...';
+					                button.disabled = true;
+					                
+					                emailForm.submit(); // Submit the form
+					                // The page will reload, and success/error messages should be handled by Thymeleaf flash attributes.
+					            }
+					        }
+					    });
+
+
+					    // Adjust the tab listener setup if you've added more flags
+					    // Example: let flags = { overview: false, appointments: false, bookedServices: false, doctorReferrals: false };
+					    // And add a new setupTabListener call for 'doctor-referrals-tab'
+					    const doctorReferralsTabEl = document.getElementById('doctor-referrals-tab');
+					    setupTabListener(doctorReferralsTabEl, null, null, { get value() { return flags.doctorReferrals; }, set value(v) { flags.doctorReferrals = v; } }); // No specific init or load for now
+
+					// Make sure 'flags' object is defined earlier in your script
+					if (typeof flags === 'undefined') {
+					    // Define it if it's not already (e.g., if only this part of script is being used)
+					    // var flags = { overview: false, appointments: false, bookedServices: false, doctorReferrals: false /* other flags */ };
+					} else {
+					    // Add the new flag if 'flags' object already exists
+					    flags.doctorReferrals = false;
+					}
+					
+					
 	
 
 }); // End DOMContentLoaded

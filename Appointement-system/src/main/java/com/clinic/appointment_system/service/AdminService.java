@@ -58,7 +58,17 @@ public class AdminService {
     @Autowired
     private PasswordEncoder passwordEncoder; // For encoding password
     
-    
+    @Transactional
+    public boolean reconfirmMissedAppointment(Long appointmentId, LocalDateTime newAppointmentDate, String newReason) {
+        try {
+            appointmentService.reconfirmMissedAppointment(appointmentId, newAppointmentDate, newReason);
+            return true;
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            // Log error or handle appropriately
+            System.err.println("Error reconfirming appointment: " + e.getMessage());
+            return false;
+        }
+    }
     
     public long getMissedAppointmentCount() {
         List<Appointment> missedAppointments = appointmentRepository.findByStatus("Missed");

@@ -20,6 +20,8 @@ public class Doctor {
 
     @Column(unique = true) // Ensure email is unique
     private String email;
+    
+    private String licenseNumber;
 
     // Existing availability (primarily for off-days now)
     @OneToMany(mappedBy = "doctor", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)

@@ -1,6 +1,7 @@
 // Path: Appointement-system/src/main/java/com/clinic/appointment_system/controller/DoctorController.java
 package com.clinic.appointment_system.controller;
 
+import java.io.IOException;
 import java.time.DayOfWeek; // New import
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -16,7 +17,9 @@ import java.util.EnumSet; // New import
 
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -41,15 +44,24 @@ import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.DoctorAvailability;
 import com.clinic.appointment_system.model.DoctorScheduleRule; // New import
+import com.clinic.appointment_system.model.Referral;
+import com.clinic.appointment_system.model.ReferralType;
 import com.clinic.appointment_system.model.Service;
 import com.clinic.appointment_system.model.ServiceAppointment;
+import com.clinic.appointment_system.model.User;
 import com.clinic.appointment_system.repository.DoctorAvailabilityRepository;
 import com.clinic.appointment_system.service.AppointmentService;
 import com.clinic.appointment_system.service.DoctorService;
+import com.clinic.appointment_system.service.EmailService;
 import com.clinic.appointment_system.service.PatientService;
+import com.clinic.appointment_system.service.PdfGenerationService;
 import com.clinic.appointment_system.service.ServiceAppointmentService;
 import com.clinic.appointment_system.service.ServiceService;
+import com.clinic.appointment_system.service.UserService;
+import com.lowagie.text.DocumentException;
+import com.clinic.appointment_system.service.ReferralService;
 
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 
 
@@ -75,6 +87,17 @@ public class DoctorController {
     @Autowired
     private ServiceService serviceService;
     
+    @Autowired
+    private ReferralService referralService;
+    
+    @Autowired
+    private EmailService emailService;
+    
+    @Autowired
+    private PdfGenerationService pdfGenerationService;
+    
+    @Autowired
+    private UserService userService;
     
 
     // Dashboard method remains the same
@@ -88,39 +111,176 @@ public class DoctorController {
             Authentication authentication) {
 
         String email = authentication.getName();
-        Doctor doctor = doctorService.findDoctorByEmail(email);
-        if (doctor == null) {
+        Doctor currentDoctor = doctorService.findDoctorByEmail(email);
+        if (currentDoctor == null) {
             return "redirect:/login?error=Doctor profile not found";
         }
 
         List<Appointment> appointments = doctorService.getDoctorAppointments(
-                doctor.getDoctorId(), status, period, sort, search);
+                currentDoctor.getDoctorId(), status, period, sort, search);
 
         model.addAttribute("appointments", appointments);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("selectedPeriod", period);
         model.addAttribute("selectedSort", sort);
         model.addAttribute("searchTerm", search);
-        model.addAttribute("doctorName", doctor.getFirstName() + " " + doctor.getLastName());
+        model.addAttribute("doctorName", currentDoctor.getFirstName() + " " + currentDoctor.getLastName());
+        model.addAttribute("currentDoctorId", currentDoctor.getDoctorId()); // Add current doctor's ID for convenience
 
-        // Add all services to the model for the findings modal
+        // Fetch all services for the findings modal (already present)
         List<Service> allClinicServices = serviceService.getAllServices();
         model.addAttribute("allClinicServices", allClinicServices);
+
+        // New: Fetch all doctors and filter out the current one for the "Refer to Internal Doctor" dropdown
+        List<Doctor> allDoctorsInClinic = doctorService.getAllDoctors();
+        List<Doctor> otherDoctorsInClinic = allDoctorsInClinic.stream()
+                .filter(doc -> !doc.getDoctorId().equals(currentDoctor.getDoctorId()))
+                .collect(Collectors.toList());
+        model.addAttribute("otherDoctorsInClinic", otherDoctorsInClinic);
+        
+        // Fetch existing referrals for each appointment to display letter actions
+        // This could be done here or fetched via AJAX when modal opens. For simplicity now, let's assume
+        // if an appointment has an external referral, the template can conditionally show buttons.
+        // We might need a more direct way to know if an Appointment.id has an associated EXTERNAL Referral.
+        // For now, the referral creation is the focus for the modal.
 
         return "doctor-dashboard";
     }
     
-    
+    @GetMapping("/referral/{referralId}/letter/download")
+    public ResponseEntity<byte[]> downloadReferralLetter(@PathVariable Long referralId, Authentication authentication, RedirectAttributes redirectAttributes) {
+        try {
+            User currentUser = userService.findByEmail(authentication.getName())
+                    .orElseThrow(() -> new AccessDeniedException("User not found."));
+            Doctor currentDoctor = doctorService.findDoctorByEmail(currentUser.getEmail());
+            if (currentDoctor == null) {
+                throw new AccessDeniedException("Doctor profile not found for current user.");
+            }
+
+            Referral referral = referralService.getReferralById(referralId);
+            if (referral == null) {
+                // Consider redirecting with error if used from a full page refresh context
+                // For direct API call, returning 404 or error response is better.
+                // This is a GET so it's likely a direct link or button.
+                throw new EntityNotFoundException("Referral not found with ID: " + referralId);
+            }
+
+            // Authorization: Ensure the current doctor is the one who made the referral
+            if (!referral.getReferringDoctor().getDoctorId().equals(currentDoctor.getDoctorId())) {
+                throw new AccessDeniedException("You are not authorized to download this referral letter.");
+            }
+
+            if (referral.getReferralType() != ReferralType.EXTERNAL) {
+                 throw new IllegalArgumentException("Referral letters can only be generated for EXTERNAL referrals.");
+            }
+
+            byte[] pdfBytes = pdfGenerationService.generateReferralLetterPdf(referral);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            String filename = "Referral_Letter_" + referral.getPatient().getLastName() + "_" + referral.getReferralId() + ".pdf";
+            headers.setContentDispositionFormData("attachment", filename); // For download
+            // For inline view: headers.setContentDispositionFormData("inline", filename);
+            headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
+            return ResponseEntity.ok().headers(headers).body(pdfBytes);
+
+        } catch (DocumentException | IOException e) {
+            // Log error
+            e.printStackTrace(); // Replace with proper logging
+            // In a real app, you'd redirect to an error page or return a proper error response
+            // For simplicity here, re-throwing, but a user-friendly error is better.
+             // This path is tricky for redirectAttributes as it's a direct byte stream response.
+             // You might need a separate error handling mechanism or ensure this endpoint is called via JS
+             // that can handle non-200 responses.
+            throw new RuntimeException("Error generating PDF: " + e.getMessage(), e);
+        } catch (EntityNotFoundException | AccessDeniedException | IllegalArgumentException e) {
+             // These are already somewhat user-friendly messages, but might not be shown if an exception occurs during streaming
+             // It's better if the frontend anticipates these via API error codes or specific error pages.
+            throw new RuntimeException(e.getMessage(), e); // Or return ResponseEntity.status(HttpStatus.FORBIDDEN/NOT_FOUND).body(e.getMessage())
+        }
+    }
+
+    @PostMapping("/referral/{referralId}/letter/email")
+    public String emailReferralLetter(@PathVariable Long referralId,
+                                      @RequestParam String recipientEmail, // Email of the patient or external doctor
+                                      Authentication authentication,
+                                      RedirectAttributes redirectAttributes) {
+        try {
+            User currentUser = userService.findByEmail(authentication.getName())
+                    .orElseThrow(() -> new AccessDeniedException("User not found."));
+            Doctor currentDoctor = doctorService.findDoctorByEmail(currentUser.getEmail());
+            if (currentDoctor == null) {
+                 redirectAttributes.addFlashAttribute("errorMessage", "Doctor profile not found.");
+                return "redirect:/doctor/dashboard"; // Or appropriate error view
+            }
+
+            Referral referral = referralService.getReferralById(referralId);
+            if (referral == null) {
+                redirectAttributes.addFlashAttribute("errorMessage", "Referral not found.");
+                return "redirect:/doctor/dashboard";
+            }
+
+            if (!referral.getReferringDoctor().getDoctorId().equals(currentDoctor.getDoctorId())) {
+                redirectAttributes.addFlashAttribute("errorMessage", "You are not authorized to email this referral letter.");
+                return "redirect:/doctor/dashboard";
+            }
+
+            if (referral.getReferralType() != ReferralType.EXTERNAL) {
+                redirectAttributes.addFlashAttribute("errorMessage", "Referral letters can only be emailed for EXTERNAL referrals.");
+                return "redirect:/doctor/dashboard";
+            }
+
+            byte[] pdfBytes = pdfGenerationService.generateReferralLetterPdf(referral);
+            String filename = "Referral_Letter_" + referral.getPatient().getLastName() + "_" + referral.getReferralId() + ".pdf";
+            
+            String subject = "Medical Referral Letter for " + referral.getPatient().getFirstName() + " " + referral.getPatient().getLastName();
+            String emailBody = "<p>Dear Recipient,</p>" +
+                               "<p>Please find attached the medical referral letter for patient: <strong>" + referral.getPatient().getFirstName() + " " + referral.getPatient().getLastName() + "</strong>.</p>" +
+                               "<p>This referral is from Dr. " + currentDoctor.getFirstName() + " " + currentDoctor.getLastName() + ".</p>" +
+                               "<p>If you have any questions, please contact our clinic.</p>" +
+                               "<p>Sincerely,<br/>Our Clinic</p>";
+
+            emailService.sendEmailWithAttachment(recipientEmail, subject, emailBody, pdfBytes, filename, "application/pdf");
+            
+            referralService.markReferralLetterSent(referralId); // Update status
+
+            redirectAttributes.addFlashAttribute("successMessage", "Referral letter successfully emailed to " + recipientEmail);
+
+        } catch (DocumentException | IOException e) {
+            e.printStackTrace(); // Log error
+            redirectAttributes.addFlashAttribute("errorMessage", "Error generating or sending PDF: " + e.getMessage());
+        } catch (Exception e) {
+            e.printStackTrace(); // Log error
+            redirectAttributes.addFlashAttribute("errorMessage", "An unexpected error occurred: " + e.getMessage());
+        }
+        // Redirect back to a relevant page, perhaps the appointment details or doctor dashboard
+        // Assuming the referral originated from an appointment, redirect to dashboard for now
+        return "redirect:/doctor/dashboard"; 
+    }
     
     
     @PostMapping("/appointments/{appointmentId}/findings")
-    public String saveAppointmentFindings(@PathVariable Long appointmentId,
-                                          @RequestParam("findings") String findings,
-                                          @RequestParam(name = "recommendedServiceIds", required = false) List<Long> recommendedServiceIds, // Changed
-                                          @RequestParam(name = "doctorReferralNotes", required = false) String doctorReferralNotes,     // New
-                                          @RequestParam(name = "alertStaffForBooking", required = false, defaultValue = "false") boolean alertStaffForBooking,
-                                          Authentication authentication,
-                                          RedirectAttributes redirectAttributes) {
+    public String saveAppointmentFindingsAndReferral(
+            @PathVariable Long appointmentId,
+            @RequestParam String findings,
+            // Parameters for INTERNAL_TO_SERVICE referral
+            @RequestParam(name = "recommendedServiceIds", required = false) List<Long> recommendedServiceIds,
+            // Parameters for new referral types
+            @RequestParam(name = "referralType", required = false) String referralTypeStr,
+            @RequestParam(name = "referredToInternalDoctorId", required = false) Long referredToInternalDoctorId,
+            @RequestParam(name = "externalDoctorName", required = false) String externalDoctorName,
+            @RequestParam(name = "externalDoctorSpecialization", required = false) String externalDoctorSpecialization,
+            @RequestParam(name = "externalClinicName", required = false) String externalClinicName,
+            @RequestParam(name = "externalClinicAddress", required = false) String externalClinicAddress,
+            @RequestParam(name = "externalClinicContact", required = false) String externalClinicContact,
+            @RequestParam(name = "reasonForReferral", required = false) String reasonForReferral,
+            @RequestParam(name = "clinicalSummaryForReferral", required = false) String clinicalSummaryForReferral,
+            // Old parameters (might be deprecated or integrated into new referral notes)
+            @RequestParam(name = "doctorReferralNotes", required = false) String oldDoctorReferralNotes, // Legacy field, potentially merge into reasonForReferral
+            @RequestParam(name = "alertStaffForBooking", required = false, defaultValue = "false") boolean alertStaffForBooking, // Role might diminish with new Referral entity
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        
         try {
             String email = authentication.getName();
             Doctor currentDoctor = doctorService.findDoctorByEmail(email);
@@ -129,20 +289,94 @@ public class DoctorController {
                 return "redirect:/doctor/dashboard";
             }
 
-            appointmentService.saveDoctorFindingsAndReferral(appointmentId, findings, recommendedServiceIds, doctorReferralNotes, alertStaffForBooking, currentDoctor); // Pass new params
+            Appointment appointment = appointmentService.findById(appointmentId)
+                .orElseThrow(() -> new EntityNotFoundException("Appointment not found with ID: " + appointmentId));
 
-            if (alertStaffForBooking && recommendedServiceIds != null && !recommendedServiceIds.isEmpty()) {
-                redirectAttributes.addFlashAttribute("successMessage", "Findings saved and referral (with specific services) sent to staff for appointment ID " + appointmentId + ".");
+            // Authorization Check: Ensure the logged-in doctor is the one assigned to this appointment.
+            if (!appointment.getDoctor().getDoctorId().equals(currentDoctor.getDoctorId())) {
+                 redirectAttributes.addFlashAttribute("errorMessage", "You are not authorized to modify this appointment.");
+                return "redirect:/doctor/dashboard";
+            }
+
+            // Business Rule: Allow findings/referrals only for 'Confirmed' appointments.
+            if (!"Confirmed".equalsIgnoreCase(appointment.getStatus())) {
+                redirectAttributes.addFlashAttribute("errorMessage", "Findings and referrals can only be processed for 'Confirmed' appointments. Current status: " + appointment.getStatus());
+                return "redirect:/doctor/dashboard";
+            }
+            
+            // 1. Update basic findings on the Appointment entity
+            appointment.setDoctorFindings(findings);
+            // Handle legacy doctorReferralNotes vs new reasonForReferral
+            if (reasonForReferral != null && !reasonForReferral.isBlank()) {
+                appointment.setDoctorReferralNotes(reasonForReferral); // Use new field if provided
+            } else if (oldDoctorReferralNotes != null && !oldDoctorReferralNotes.isBlank()) {
+                appointment.setDoctorReferralNotes(oldDoctorReferralNotes); // Fallback to old field
+            }
+
+
+            // 2. Process new structured Referral if referralType is provided
+            if (referralTypeStr != null && !referralTypeStr.isBlank()) {
+                ReferralType referralType = ReferralType.valueOf(referralTypeStr.toUpperCase());
+                
+                String summaryForReferral = (clinicalSummaryForReferral != null && !clinicalSummaryForReferral.isBlank())
+                                            ? clinicalSummaryForReferral
+                                            : findings; // Fallback to general findings if specific summary isn't given
+
+                referralService.createReferral(
+                        appointmentId,
+                        appointment.getPatient().getPatientId(),
+                        currentDoctor.getDoctorId(),
+                        referralType,
+                        referredToInternalDoctorId,
+                        (referralType == ReferralType.INTERNAL_TO_SERVICE) ? recommendedServiceIds : null,
+                        externalDoctorName,
+                        externalDoctorSpecialization,
+                        externalClinicName,
+                        externalClinicAddress,
+                        externalClinicContact,
+                        reasonForReferral, // This is the main reason for the referral itself
+                        summaryForReferral  // This is the clinical background
+                );
+                
+                appointment.setInternalReferralStatus("REFERRAL_CREATED (" + referralType.toString().replace("_", " ") + ")"); // More descriptive
+                appointment.setServiceRecommendationTimestamp(LocalDateTime.now()); // Update timestamp for any referral/recommendation
+                appointment.setRequiresServiceBookingFollowUp(false); // The new Referral entity will manage its own workflow
+                
+                // Clear old recommendedServices if new referral system is used
+                if (referralType == ReferralType.INTERNAL_TO_SERVICE) {
+                    // The services are now on the Referral.referredToServices.
+                    // We might want to clear appointment.recommendedServices to avoid duplication/confusion.
+                    appointment.getRecommendedServices().clear(); 
+                }
+
+                redirectAttributes.addFlashAttribute("successMessage", "Findings saved and Referral created successfully for appointment ID " + appointmentId + ".");
+
+            } else if (recommendedServiceIds != null && !recommendedServiceIds.isEmpty()) {
+                // 3. Fallback: Handle old style service recommendations if no explicit referralType, but services are selected
+                List<com.clinic.appointment_system.model.Service> servicesToRecommend = serviceService.getServicesByIds(recommendedServiceIds);
+                appointment.setRecommendedServices(servicesToRecommend);
+                appointment.setServiceRecommendationTimestamp(LocalDateTime.now());
+                if (alertStaffForBooking) {
+                    appointment.setRequiresServiceBookingFollowUp(true);
+                    appointment.setInternalReferralStatus("PENDING_STAFF_ACTION (Service Recommendation)");
+                } else {
+                    appointment.setInternalReferralStatus("SERVICES_RECOMMENDED");
+                }
+                 redirectAttributes.addFlashAttribute("successMessage", "Findings and service recommendations saved for appointment ID " + appointmentId + ".");
             } else {
+                // 4. Just findings were saved, no referral or service recommendation
                 redirectAttributes.addFlashAttribute("successMessage", "Findings saved successfully for appointment ID " + appointmentId + ".");
             }
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Error saving findings: " + e.getMessage());
+            
+            // 5. Save the originating appointment with any updates (findings, legacy referral fields, new referral status)
+            appointmentService.saveAppointment(appointment);
+
+        } catch (IllegalArgumentException | IllegalStateException | EntityNotFoundException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Error: " + e.getMessage());
         } catch (AccessDeniedException e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Authorization error: " + e.getMessage());
-        } 
-        catch (Exception e) {
-            redirectAttributes.addFlashAttribute("errorMessage", "An unexpected error occurred while saving findings: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "An unexpected error occurred: " + e.getClass().getSimpleName() + " - " + e.getMessage());
             e.printStackTrace(); 
         }
         return "redirect:/doctor/dashboard";
