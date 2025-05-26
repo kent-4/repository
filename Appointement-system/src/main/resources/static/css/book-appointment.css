@@ -322,3 +322,57 @@ body {
     .page-title-section p.lead { font-size: 0.9rem; }
     /* If step titles were hidden, they remain hidden. If not, this would be the place for further adjustment */
 }
+
+/* --- FLATPCIKR --- */
+.custom-flatpickr, .flatpickr-input {
+    background-color: var(--clinic-card-bg) !important;
+    cursor: pointer;
+}
+
+.flatpickr-day.off-day {
+    background-color: #ffebee !important; /* Light red for off-days */
+    color: #c62828 !important; /* Darker red text */
+    border-color: #ffcdd2 !important;
+    cursor: not-allowed !important;
+    font-weight: normal; /* Ensure it's not bolded like 'today' */
+    text-decoration: line-through; /* Visually indicate unavailability */
+}
+
+.flatpickr-day.scheduled-day {
+    background-color: #e6ffed; /* Light green for potentially available days */
+    border-color: #a5d6a7; /* Slightly darker green border */
+    color: #2e7d32; /* Dark green text */
+}
+.flatpickr-day.scheduled-day:hover {
+    background-color: #c8e6c9; /* Darker green on hover */
+}
+
+.flatpickr-day.today {
+    border-color: var(--clinic-primary) !important; /* Default Flatpickr today color */
+    color: var(--clinic-primary) !important;
+    font-weight: 600;
+}
+
+/* Ensure 'today' styling is distinct when it's also a scheduled day but not selected */
+.flatpickr-day.today.scheduled-day:not(.selected) {
+     background-color: #d4f5d8; /* A slightly more prominent green for today + scheduled */
+     border-color: var(--clinic-primary); /* Keep primary border to highlight it's today */
+     color: #1b5e20; 
+}
+
+/* Ensure off-day style overrides today's default 'available' look */
+.flatpickr-day.today.off-day {
+    background-color: #ffebee !important;
+    color: #c62828 !important;
+    border-color: #ffcdd2 !important;
+    text-decoration: line-through;
+    font-weight: normal;
+}
+
+.flatpickr-day.selected, 
+.flatpickr-day.selected:hover,
+.flatpickr-day.selected:focus { /* Ensuring selected style takes precedence */
+    background: var(--clinic-primary) !important;
+    border-color: var(--clinic-primary) !important;
+    color: #fff !important;
+}

@@ -646,26 +646,49 @@ public class AdminController {
         return "redirect:/admin/dashboard#admins"; // Redirect to dashboard, admins tab
     }
 
-     @PostMapping("/admin/services/add")
-    public String addService(@Valid @ModelAttribute Service service, BindingResult result, Model model) {
-         // Form binding needs the entity
+    @PostMapping("/admin/services/add")
+    public String addService(@Valid @ModelAttribute com.clinic.appointment_system.model.Service service, BindingResult result, RedirectAttributes redirectAttributes, Model model) {
         if (result.hasErrors()) {
-            // Need to repopulate the dashboard model if returning directly to it
-            // Or better: redirect with error flash attribute
-             // return "admin-dashboard"; // Complex to repopulate everything
-             // TODO: Use RedirectAttributes
-             return "redirect:/admin/dashboard?serviceError=true#services"; // Simplest for now
+            // If you want to return to the form with errors, you need to repopulate the model for the dashboard
+            // This is complex. A dedicated "add service page" or using flash attributes for errors is better.
+            // For simplicity with current structure, redirect with error query param.
+            redirectAttributes.addFlashAttribute("org.springframework.validation.BindingResult.service", result);
+            redirectAttributes.addFlashAttribute("service", service); // Send back the object with its current values
+            redirectAttributes.addFlashAttribute("serviceAddError", "Error adding service. Please check the fields.");
+            return "redirect:/admin/dashboard#services"; 
         }
-        adminService.saveService(service, result); // Service handles saving
-        // TODO: Use RedirectAttributes for success
+        // The isAvailable field will be true by default from the model if not explicitly set in a form.
+        // If you add a checkbox in the "Add New Service" form for isAvailable, it will be bound.
+        serviceService.saveService(service);
+        redirectAttributes.addFlashAttribute("serviceSuccessMessage", "Service '" + service.getName() + "' added successfully.");
+        return "redirect:/admin/dashboard#services";
+    }
+    
+ // Endpoint to toggle service availability
+    @PostMapping("/admin/services/toggle-availability/{id}")
+    public String toggleServiceAvailability(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            com.clinic.appointment_system.model.Service updatedService = serviceService.toggleServiceAvailability(id);
+            String status = updatedService.isAvailable() ? "available" : "unavailable";
+            redirectAttributes.addFlashAttribute("serviceSuccessMessage", 
+                "Service '" + updatedService.getName() + "' is now " + status + ".");
+        } catch (RuntimeException e) {
+            redirectAttributes.addFlashAttribute("serviceErrorMessage", e.getMessage());
+        }
         return "redirect:/admin/dashboard#services";
     }
 
     // Use POST/DELETE for delete actions
-     @PostMapping("/admin/services/delete/{id}")
-    public String deleteService(@PathVariable Long id) {
-        adminService.deleteService(id);
-        // TODO: Use RedirectAttributes
+    @PostMapping("/admin/services/delete/{id}")
+    public String deleteService(@PathVariable Long id, RedirectAttributes redirectAttributes) { // Added RedirectAttributes
+        try {
+            // Optional: Add check if service is part of any appointments before deleting
+            serviceService.deleteService(id);
+            redirectAttributes.addFlashAttribute("serviceSuccessMessage", "Service (ID: " + id + ") deleted successfully.");
+        } catch (Exception e) {
+            // Catch specific exceptions like DataIntegrityViolationException if needed
+            redirectAttributes.addFlashAttribute("serviceErrorMessage", "Could not delete service (ID: " + id + "). It might be in use or an error occurred.");
+        }
         return "redirect:/admin/dashboard#services";
     }
 

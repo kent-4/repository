@@ -15,29 +15,8 @@ public class Service {
     private String description;
     private Double priceserviceFee;
     
-	public Double getPriceserviceFee() {
-		return priceserviceFee;
-	}
-	public void setPriceserviceFee(Double priceserviceFee) {
-		this.priceserviceFee = priceserviceFee;
-	}
-	public Long getId() {
-		return id;
-	}
-	public void setId(Long id) {
-		this.id = id;
-	}
-	public String getName() {
-		return name;
-	}
-	public void setName(String name) {
-		this.name = name;
-	}
-	public String getDescription() {
-		return description;
-	}
-	public void setDescription(String description) {
-		this.description = description;
-	}
-
+    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
+    private boolean isAvailable = true; // New field, defaults to true
+    
+	
 }

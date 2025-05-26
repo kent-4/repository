@@ -11,6 +11,7 @@ public class AdminServiceDTO {
     private String name;
     private String description;
     private Double priceserviceFee; // Matches entity field name
+    private boolean isAvailable;    // New field
 
      // Mapping constructor
     public AdminServiceDTO(Service service) {
@@ -18,5 +19,6 @@ public class AdminServiceDTO {
         this.name = service.getName();
         this.description = service.getDescription();
         this.priceserviceFee = service.getPriceserviceFee();
+        this.isAvailable = service.isAvailable(); // Map the new field
     }
 }

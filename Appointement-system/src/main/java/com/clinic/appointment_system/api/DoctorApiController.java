@@ -8,6 +8,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Set;
 // Removed: java.util.stream.Collectors; // No longer needed here for DTO mapping
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,8 +20,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.clinic.appointment_system.dto.DoctorDisplaySlotDTO; // Import the new DTO
+import com.clinic.appointment_system.dto.DoctorScheduleRuleDTO;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.DoctorAvailability; // Keep for other DTO if still used
+import com.clinic.appointment_system.model.DoctorScheduleRule;
 import com.clinic.appointment_system.service.DoctorService;
 
 @RestController
@@ -83,6 +86,21 @@ public class DoctorApiController {
         List<DoctorDisplaySlotDTO> hourlySlotsWithCapacity = doctorService.getDoctorAvailableSlotsByDate(doctorId, selectedDate);
         
         return ResponseEntity.ok(hourlySlotsWithCapacity); // Directly return the DTO list from service
+    }
+    
+ // NEW ENDPOINT for schedule rules
+    @GetMapping("/{doctorId}/schedule-rules")
+    public ResponseEntity<?> getDoctorScheduleRules(@PathVariable Long doctorId) {
+        Doctor doctor = doctorService.getDoctorById(doctorId);
+        if (doctor == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Doctor not found");
+        }
+        List<DoctorScheduleRule> scheduleRules = doctorService.getDoctorScheduleRules(doctorId);
+        // Convert to DTOs
+        List<DoctorScheduleRuleDTO> scheduleRulesDTOs = scheduleRules.stream()
+                                                                    .map(DoctorScheduleRuleDTO::new)
+                                                                    .collect(Collectors.toList());
+        return ResponseEntity.ok(scheduleRulesDTOs);
     }
 
     @GetMapping("/{doctorId}")

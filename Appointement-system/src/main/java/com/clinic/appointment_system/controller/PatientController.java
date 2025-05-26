@@ -359,6 +359,17 @@ public class PatientController {
             redirectAttributes.addFlashAttribute("patientForServiceForm", patientDetailsFromForm);
             return "redirect:/book-service" + (patientDetailsFromForm.getEmail() != null ? "?patientEmail=" + patientDetailsFromForm.getEmail() : "");
         }
+        
+        // CRITICAL: Check if all selected services are currently available
+        for (com.clinic.appointment_system.model.Service service : servicesToBook) {
+            if (!service.isAvailable()) {
+                redirectAttributes.addFlashAttribute("errorMessage", "The service '" + service.getName() + "' is currently unavailable. Please remove it or try again later.");
+                redirectAttributes.addFlashAttribute("patientForServiceForm", patientDetailsFromForm); // Keep form data
+                // It's tricky to re-select checkboxes here with a simple redirect.
+                // For now, a general message and form data preservation.
+                return "redirect:/book-service" + (patientDetailsFromForm.getEmail() != null ? "?patientEmail=" + patientDetailsFromForm.getEmail() : "");
+            }
+        }
 
         ServiceAppointment serviceAppointmentToSave = new ServiceAppointment();
         serviceAppointmentToSave.setPatient(savedPatient);
