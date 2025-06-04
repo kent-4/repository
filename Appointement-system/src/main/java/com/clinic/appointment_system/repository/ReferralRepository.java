@@ -39,4 +39,5 @@ public interface ReferralRepository extends JpaRepository<Referral, Long> {
         @Param("type") ReferralType type, 
         @Param("serviceIds") List<Long> serviceIds
     );
+	List<Referral> findByReferralType(ReferralType internalToService);
 }

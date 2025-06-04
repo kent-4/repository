@@ -1,433 +1,519 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
 <head>
-    <title>Staff Dashboard</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <style>
-        .table th, .table td { vertical-align: middle; }
-        .action-column { width: auto; }
-        .modal-body textarea { min-height: 100px; }
-        .specific-results-area { border: 1px dashed #ccc; padding: 15px; margin-bottom: 15px; border-radius: 5px; background-color: #f9f9f9;}
-        .specific-results-area h6 { margin-top: 0; color: #005A9C; font-weight: bold; border-bottom: 1px solid #e0e0e0; padding-bottom: 5px; margin-bottom: 10px;}
-        .parameter-group { margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px dotted #eee; }
-        .parameter-group:last-child { border-bottom: none; }
-        .btn-add-parameter { font-size: 0.8em; }
-        
-        /* Fix for modal scrolling */
-        .modal-dialog-scrollable .modal-content {
-            max-height: 100%;
-            overflow: hidden;
-        }
-        
-        .modal-dialog-scrollable .modal-body {
-            overflow-y: auto;
-            max-height: calc(100vh - 210px); /* Adjust for header and footer */
-        }
-        
-        /* Ensure the modal takes appropriate height */
-        @media (min-height: 600px) {
-            .modal-xl .modal-body {
-                max-height: 70vh;
-            }
-        }
-    </style>
+	<title>Staff Dashboard</title>
+	<base th:href="@{/}" />
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+	<style>
+		.table th,
+		.table td {
+			vertical-align: middle;
+		}
+
+		.action-column {
+			width: auto;
+		}
+
+		.modal-body textarea {
+			min-height: 100px;
+		}
+
+		.specific-results-area {
+			border: 1px dashed #ccc;
+			padding: 15px;
+			margin-bottom: 15px;
+			border-radius: 5px;
+			background-color: #f9f9f9;
+		}
+
+		.specific-results-area h6 {
+			margin-top: 0;
+			color: #005A9C;
+			font-weight: bold;
+			border-bottom: 1px solid #e0e0e0;
+			padding-bottom: 5px;
+			margin-bottom: 10px;
+		}
+
+		.parameter-group {
+			margin-bottom: 1rem;
+			padding-bottom: 1rem;
+			border-bottom: 1px dotted #eee;
+		}
+
+		.parameter-group:last-child {
+			border-bottom: none;
+		}
+
+		.btn-add-parameter {
+			font-size: 0.8em;
+		}
+
+		/* Fix for modal scrolling */
+		.modal-dialog-scrollable .modal-content {
+			max-height: 100%;
+			overflow: hidden;
+		}
+
+		.modal-dialog-scrollable .modal-body {
+			overflow-y: auto;
+			max-height: calc(100vh - 210px);
+			/* Adjust for header and footer */
+		}
+
+		/* Ensure the modal takes appropriate height */
+		@media (min-height: 600px) {
+			.modal-xl .modal-body {
+				max-height: 70vh;
+			}
+		}
+	</style>
 </head>
+
 <body>
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 th:text="'Welcome, ' + ${staffName}">Staff Dashboard</h1>
-        <form th:action="@{/logout}" method="post" style="display: inline;">
-            <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
-            <button type="submit" class="btn btn-danger">
-                <i class="bi bi-box-arrow-right"></i> Logout
-            </button>
-        </form>
-    </div>
+	<div class="container mt-4">
+		<div class="d-flex justify-content-between align-items-center mb-4">
+			<h1 th:text="'Welcome, ' + ${staffName}">Staff Dashboard</h1>
+			<form th:action="@{/logout}" method="post" style="display: inline;">
+				<input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
+				<button type="submit" class="btn btn-danger">
+					<i class="bi bi-box-arrow-right"></i> Logout
+				</button>
+			</form>
+		</div>
 
-    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i> <span th:text="${successMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
-         <i class="bi bi-exclamation-triangle-fill me-2"></i> <span th:text="${errorMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-     <span th:if="${openModalForAppointmentId}" id="openModalHint" th:data-appointment-id="${openModalForAppointmentId}" style="display:none;"></span>
-    <div th:if="${#fields.hasErrors('resultInput') or #fields.hasErrors('resultInput')}" class="alert alert-warning alert-dismissible fade show" role="alert">
-        <strong>Validation Errors Detected!</strong> Please review the form for appointment ID
-        <span th:text="${openModalForAppointmentId ?: 'previously submitted'}"></span>.
-        <ul th:if="${#fields.hasErrors('resultInput.*')}">
-            <li th:each="err : ${#fields.errors('resultInput.*')}" th:text="${err}"></li>
-        </ul>
-         <ul th:if="${#fields.hasErrors('resultInput')}">
-            <li th:each="err : ${#fields.errors('resultInput')}" th:text="${err}"></li>
-        </ul>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
+		<div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+			<i class="bi bi-check-circle-fill me-2"></i> <span th:text="${successMessage}"></span>
+			<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+		</div>
+		<div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+			<i class="bi bi-exclamation-triangle-fill me-2"></i> <span th:text="${errorMessage}"></span>
+			<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+		</div>
+		<span th:if="${openModalForAppointmentId}" id="openModalHint"
+			th:data-appointment-id="${openModalForAppointmentId}" style="display:none;"></span>
+		<div th:if="${#fields.hasErrors('resultInput') or #fields.hasErrors('resultInput')}"
+			class="alert alert-warning alert-dismissible fade show" role="alert">
+			<strong>Validation Errors Detected!</strong> Please review the form for appointment ID
+			<span th:text="${openModalForAppointmentId ?: 'previously submitted'}"></span>.
+			<ul th:if="${#fields.hasErrors('resultInput.*')}">
+				<li th:each="err : ${#fields.errors('resultInput.*')}" th:text="${err}"></li>
+			</ul>
+			<ul th:if="${#fields.hasErrors('resultInput')}">
+				<li th:each="err : ${#fields.errors('resultInput')}" th:text="${err}"></li>
+			</ul>
+			<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+		</div>
 
 
-    <div class="alert alert-info" th:text="${welcomeMessage ?: 'Manage your assigned service appointments and complete pending tasks.'}"></div>
+		<div class="alert alert-info"
+			th:text="${welcomeMessage ?: 'Manage your assigned service appointments and complete pending tasks.'}">
+		</div>
 
-    <h4 class="mt-5">Actionable Service Appointments</h4>
-    <p class="text-muted">These are 'Pending' or 'Confirmed' appointments. Select an appointment to complete and add detailed service results.</p>
-    <div class="table-responsive mb-4">
-        <table class="table table-hover table-bordered table-sm">
-            <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>Patient</th>
-                    <th class="service-name-header">Service(s)</th>
-                    <th>Date & Time</th>
-                    <th>Status</th>
-                    <th>Currently Assigned</th>
-                    <th class="action-column">Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="appt : ${actionableServiceAppointments}" th:id="'actionable-row-' + ${appt.id}">
-                    <td th:text="${appt.id}"></td>
-                    <td th:text="${appt.patientFullName}"></td>
-                    <td class="service-name-cell" th:text="${appt.serviceName}" th:data-primary-service-id="${appt.primaryServiceId}"></td>
-                    <td th:text="${#temporals.format(appt.appointmentDate, 'MMM dd, yy HH:mm')}"></td>
-                    <td>
-                        <span class="badge"
-                              th:classappend="${appt.status == 'Pending' ? 'bg-warning text-dark' : 'bg-primary'}"
-                              th:text="${appt.status}"></span>
-                    </td>
-                    <td th:text="${appt.assignedStaffName}"></td>
-                    <td>
-                        <button type="button" class="btn btn-sm btn-success complete-service-btn"
-                            data-bs-toggle="modal"
-                            th:data-bs-target="'#completeServiceModal-' + ${appt.id}"
-                            th:data-appointment-id="${appt.id}"
-                            th:data-service-names="${appt.serviceName}">
-                            <i class="bi bi-check2-circle me-1"></i> Enter Results
-                        </button>
+		<h4 class="mt-5">Actionable Service Appointments</h4>
+		<p class="text-muted">These are 'Pending' or 'Confirmed' appointments. Select an appointment to complete and add
+			detailed service results.</p>
+		<div class="table-responsive mb-4">
+			<table class="table table-hover table-bordered table-sm">
+				<thead class="table-light">
+					<tr>
+						<th>ID</th>
+						<th>Patient</th>
+						<th class="service-name-header">Service(s)</th>
+						<th>Date & Time</th>
+						<th>Status</th>
+						<th>Currently Assigned</th>
+						<th class="action-column">Action</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:each="appt : ${actionableServiceAppointments}" th:id="'actionable-row-' + ${appt.id}">
+						<td th:text="${appt.id}"></td>
+						<td th:text="${appt.patientFullName}"></td>
+						<td class="service-name-cell" th:text="${appt.serviceName}"
+							th:data-primary-service-id="${appt.primaryServiceId}"></td>
+						<td th:text="${#temporals.format(appt.appointmentDate, 'MMM dd, yy HH:mm')}"></td>
+						<td>
+							<span class="badge"
+								th:classappend="${appt.status == 'Pending' ? 'bg-warning text-dark' : 'bg-primary'}"
+								th:text="${appt.status}"></span>
+						</td>
+						<td th:text="${appt.assignedStaffName}"></td>
+						<td>
+							<button type="button" class="btn btn-sm btn-success complete-service-btn"
+								data-bs-toggle="modal" th:data-bs-target="'#completeServiceModal-' + ${appt.id}"
+								th:data-appointment-id="${appt.id}" th:data-service-names="${appt.serviceName}">
+								<i class="bi bi-check2-circle me-1"></i> Enter Results
+							</button>
 
-                        <div class="modal fade" th:id="'completeServiceModal-' + ${appt.id}" tabindex="-1"
-                             th:aria-labelledby="'completeModalLabel-' + ${appt.id}" aria-hidden="true">
-                            <div class="modal-dialog modal-xl modal-dialog-scrollable">
-                                <div class="modal-content">
-                                    <form th:action="@{'/staff/service-appointments/' + ${appt.id} + '/complete'}"
-                                          method="post" class="needs-validation result-input-form" novalidate
-                                          th:object="${resultInput != null ? resultInput : new com.clinic.appointment_system.dto.ServiceResultInputDTO()}">
-                                          <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
+							<div class="modal fade" th:id="'completeServiceModal-' + ${appt.id}" tabindex="-1"
+								th:aria-labelledby="'completeModalLabel-' + ${appt.id}" aria-hidden="true">
+								<div class="modal-dialog modal-xl modal-dialog-scrollable">
+									<div class="modal-content">
+										<form th:action="@{'/staff/service-appointments/' + ${appt.id} + '/complete'}"
+											method="post" class="needs-validation result-input-form" novalidate
+											th:object="${resultInput != null ? resultInput : new com.clinic.appointment_system.dto.ServiceResultInputDTO()}">
+											<input type="hidden" th:name="${_csrf?.parameterName}"
+												th:value="${_csrf?.token}" />
 
-                                        <div class="modal-header">
-                                            <h5 class="modal-title" th:id="'completeModalLabel-' + ${appt.id}">
-                                                Enter Results for Service: <span class="fw-normal service-title-in-modal" th:text="${appt.serviceName}"></span><br/>
-                                                <small class="text-muted">Patient: <span th:text="${appt.patientFullName}"></span> (Email: <span th:text="${appt.patientEmail}"></span>)</small>
-                                            </h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <p><strong>Appt ID:</strong> <span th:text="${appt.id}"></span> | <strong>Scheduled:</strong> <span th:text="${#temporals.format(appt.appointmentDate, 'MMM dd, yyyy HH:mm')}"></span></p>
-                                            
-                                            <div class="row mb-3">
-                                                <div class="col-md-6">
-                                                    <label for="specimenCollectionTimestamp" class="form-label form-label-sm">Specimen Collection / Procedure Time (if different):</label>
-                                                    <input type="datetime-local" class="form-control form-control-sm" th:id="'specimenCollectionTimestamp-' + ${appt.id}" name="specimenCollectionTimestamp" />
-                                                </div>
-                                            </div>
-                                            <hr/>
+											<div class="modal-header">
+												<h5 class="modal-title" th:id="'completeModalLabel-' + ${appt.id}">
+													Enter Results for Service: <span
+														class="fw-normal service-title-in-modal"
+														th:text="${appt.serviceName}"></span><br />
+													<small class="text-muted">Patient: <span
+															th:text="${appt.patientFullName}"></span> (Email: <span
+															th:text="${appt.patientEmail}"></span>)</small>
+												</h5>
+												<button type="button" class="btn-close" data-bs-dismiss="modal"
+													aria-label="Close"></button>
+											</div>
+											<div class="modal-body">
+												<p><strong>Appt ID:</strong> <span th:text="${appt.id}"></span> |
+													<strong>Scheduled:</strong> <span
+														th:text="${#temporals.format(appt.appointmentDate, 'MMM dd, yyyy HH:mm')}"></span>
+												</p>
 
-                                            <div class="dynamic-parameters-area mb-3">
-                                                <p class="text-muted text-center placeholder-params">Loading parameter fields based on service type...</p>
-                                            </div>
-                                            <hr/>
+												<div class="row mb-3">
+													<div class="col-md-6">
+														<label for="specimenCollectionTimestamp"
+															class="form-label form-label-sm">Specimen Collection /
+															Procedure Time (if different):</label>
+														<input type="datetime-local"
+															class="form-control form-control-sm"
+															th:id="'specimenCollectionTimestamp-' + ${appt.id}"
+															name="specimenCollectionTimestamp" />
+													</div>
+												</div>
+												<hr />
 
-                                            <div class="mb-3">
-                                                <label th:for="'overallSummaryOrInterpretation-' + ${appt.id}" class="form-label fw-bold">Overall Summary / Interpretation: <span class="text-danger">*</span></label>
-                                                <textarea class="form-control" th:id="'overallSummaryOrInterpretation-' + ${appt.id}" name="overallSummaryOrInterpretation" rows="4" required placeholder="Provide an overall summary, conclusion, or general interpretation..."></textarea>
-                                                <div class="invalid-feedback">Overall summary/interpretation is required.</div>
-                                            </div>
-                                            
-                                            <div class="row">
-                                                <div class="col-md-6">
-                                                    <label th:for="'externalReportUrl-' + ${appt.id}" class="form-label form-label-sm">External Report URL (Optional):</label>
-                                                    <input type="url" class="form-control form-control-sm" th:id="'externalReportUrl-' + ${appt.id}" name="externalReportUrl" placeholder="http://example.com/report.pdf">
-                                                </div>
-                                                <div class="col-md-6">
-                                                    <label th:for="'attachmentDescription-' + ${appt.id}" class="form-label form-label-sm">Attachment Description (Optional):</label>
-                                                    <input type="text" class="form-control form-control-sm" th:id="'attachmentDescription-' + ${appt.id}" name="attachmentDescription" placeholder="e.g., Scanned ECG strip">
-                                                </div>
-                                            </div>
+												<div class="dynamic-parameters-area mb-3">
+													<p class="text-muted text-center placeholder-params">Loading
+														parameter fields based on service type...</p>
+												</div>
+												<hr />
 
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                            <button type="submit" class="btn btn-primary submit-results-btn">
-                                                <i class="bi bi-check-circle-fill me-1"></i> Save Results & Mark Done
-                                            </button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(actionableServiceAppointments)}">
-                    <td colspan="7" class="text-center text-muted py-3">
-                        <i class="bi bi-info-circle fs-4 d-block mb-2"></i>
-                        No service appointments currently require your action.
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-    <hr>
-    <h4 class="mt-4">Your Completed or Cancelled Service Appointments</h4>
-     <div class="table-responsive">
-        <table class="table table-hover table-bordered table-sm">
-            <thead class="table-light">
-                <tr>
-                    <th>ID</th> <th>Patient</th> <th>Service(s)</th> <th>Date & Time</th> <th>Status</th> <th>Result Summary</th> <th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="appt : ${myServiceAppointments}"
-                    th:classappend="${appt.status == 'Cancelled' ? 'table-light text-muted opacity-75' : ''}">
-                    <td th:text="${appt.id}"></td>
-                    <td th:text="${appt.patientFullName}"></td>
-                    <td th:text="${appt.serviceName}"></td>
-                    <td th:text="${#temporals.format(appt.appointmentDate, 'MMM dd, yy HH:mm')}"></td>
-                    <td>
-                        <span class="badge"
-                              th:classappend="${appt.status == 'Done' ? 'bg-success' :
+												<div class="mb-3">
+													<label th:for="'overallSummaryOrInterpretation-' + ${appt.id}"
+														class="form-label fw-bold">Overall Summary / Interpretation:
+														<span class="text-danger">*</span></label>
+													<textarea class="form-control"
+														th:id="'overallSummaryOrInterpretation-' + ${appt.id}"
+														name="overallSummaryOrInterpretation" rows="4" required
+														placeholder="Provide an overall summary, conclusion, or general interpretation..."></textarea>
+													<div class="invalid-feedback">Overall summary/interpretation is
+														required.</div>
+												</div>
+
+												<div class="row">
+													<div class="col-md-6">
+														<label th:for="'externalReportUrl-' + ${appt.id}"
+															class="form-label form-label-sm">External Report URL
+															(Optional):</label>
+														<input type="url" class="form-control form-control-sm"
+															th:id="'externalReportUrl-' + ${appt.id}"
+															name="externalReportUrl"
+															placeholder="http://example.com/report.pdf">
+													</div>
+													<div class="col-md-6">
+														<label th:for="'attachmentDescription-' + ${appt.id}"
+															class="form-label form-label-sm">Attachment Description
+															(Optional):</label>
+														<input type="text" class="form-control form-control-sm"
+															th:id="'attachmentDescription-' + ${appt.id}"
+															name="attachmentDescription"
+															placeholder="e.g., Scanned ECG strip">
+													</div>
+												</div>
+
+											</div>
+											<div class="modal-footer">
+												<button type="button" class="btn btn-secondary"
+													data-bs-dismiss="modal">Cancel</button>
+												<button type="submit" class="btn btn-primary submit-results-btn">
+													<i class="bi bi-check-circle-fill me-1"></i> Save Results & Mark
+													Done
+												</button>
+											</div>
+										</form>
+									</div>
+								</div>
+							</div>
+						</td>
+					</tr>
+					<tr th:if="${#lists.isEmpty(actionableServiceAppointments)}">
+						<td colspan="7" class="text-center text-muted py-3">
+							<i class="bi bi-info-circle fs-4 d-block mb-2"></i>
+							No service appointments currently require your action.
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<hr>
+		<h4 class="mt-4">Your Completed or Cancelled Service Appointments</h4>
+		<div class="table-responsive">
+			<table class="table table-hover table-bordered table-sm">
+				<thead class="table-light">
+					<tr>
+						<th>ID</th>
+						<th>Patient</th>
+						<th>Service(s)</th>
+						<th>Date & Time</th>
+						<th>Status</th>
+						<th>Result Summary</th>
+						<th>Action</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:each="appt : ${myServiceAppointments}"
+						th:classappend="${appt.status == 'Cancelled' ? 'table-light text-muted opacity-75' : ''}">
+						<td th:text="${appt.id}"></td>
+						<td th:text="${appt.patientFullName}"></td>
+						<td th:text="${appt.serviceName}"></td>
+						<td th:text="${#temporals.format(appt.appointmentDate, 'MMM dd, yy HH:mm')}"></td>
+						<td>
+							<span class="badge" th:classappend="${appt.status == 'Done' ? 'bg-success' :
                                                appt.status == 'Cancelled' ? 'bg-danger text-white' : 'bg-secondary'}"
-                              th:text="${appt.status}"></span>
-                    </td>
-                    <td th:text="${appt.hasDetailedResults ? appt.resultSummarySnippet : (appt.status == 'Done' ? 'Notes not found' : '-') }"></td>
-                    <td>
-                        <a th:if="${appt.hasDetailedResults and appt.status == 'Done'}"
-                           th:href="@{'/staff/service-appointment/' + ${appt.id} + '/result'}"
-                           class="btn btn-sm btn-outline-info" target="_blank" title="View Full Report (Opens in staff View)">
-                            <i class="bi bi-file-earmark-text"></i> View Report
-                        </a>
-                    </td>
-                </tr>
-                 <tr th:if="${#lists.isEmpty(myServiceAppointments) or #lists.toList(myServiceAppointments.?[status == 'Done' or status == 'Cancelled' or status == 'Missed' or status == 'No Show']).isEmpty()}">
-                    <td colspan="7" class="text-center text-muted py-3">You have no completed, cancelled or missed service appointments.</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-</div>
+								th:text="${appt.status}"></span>
+						</td>
+						<td
+							th:text="${appt.hasDetailedResults ? appt.resultSummarySnippet : (appt.status == 'Done' ? 'Notes not found' : '-') }">
+						</td>
+						<td>
+							<a th:if="${appt.hasDetailedResults and appt.status == 'Done'}"
+								th:href="@{'/staff/service-appointment/' + ${appt.id} + '/result'}"
+								class="btn btn-sm btn-outline-info" target="_blank"
+								title="View Full Report (Opens in staff View)">
+								<i class="bi bi-file-earmark-text"></i> View Report
+							</a>
+						</td>
+					</tr>
+					<tr
+						th:if="${#lists.isEmpty(myServiceAppointments) or #lists.toList(myServiceAppointments.?[status == 'Done' or status == 'Cancelled' or status == 'Missed' or status == 'No Show']).isEmpty()}">
+						<td colspan="7" class="text-center text-muted py-3">You have no completed, cancelled or missed
+							service appointments.</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script th:inline="javascript">
-    /*<![CDATA[*/
-    document.addEventListener('DOMContentLoaded', function () {
-        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-        tooltipTriggerList.map(function (tooltipTriggerEl) {
-          return new bootstrap.Tooltip(tooltipTriggerEl);
-        });
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+	<script th:inline="javascript">
+		/*<![CDATA[*/
+		document.addEventListener('DOMContentLoaded', function () {
+			var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+			tooltipTriggerList.map(function (tooltipTriggerEl) {
+				return new bootstrap.Tooltip(tooltipTriggerEl);
+			});
 
-        // Predefined form templates for different services
-        const serviceFormTemplates = {
-            "blood test": [
-                {label: "Specimen Type", name: "specimenType", type: "text", value: "Whole Blood EDTA", placeholder: "e.g., Serum, Plasma", required: false},
-                {label: "WBC Count", name: "WBC_Count", type: "number", step: "0.01", unit: "x10⁹/L", refRange: "4.0-11.0", required: true},
-                {label: "Hemoglobin (HGB)", name: "Hemoglobin", type: "number", step: "0.1", unit: "g/dL", refRange: "M: 13.5-17.5, F: 12.0-15.5", required: true},
-                {label: "Hematocrit (HCT)", name: "Hematocrit", type: "number", step: "0.1", unit: "%", refRange: "M: 41-50, F: 36-44", required: false},
-                {label: "Platelet Count", name: "Platelet_Count", type: "number", step: "1", unit: "x10⁹/L", refRange: "150-450", required: false},
-                {label: "Glucose", name: "Glucose", type: "number", step: "1", unit: "mg/dL", refRange: "70-100 (fasting)", required: false},
-                {label: "Sodium (Na⁺)", name: "Sodium", type: "number", step: "1", unit: "mEq/L", refRange: "136-145", required: false},
-                {label: "Potassium (K⁺)", name: "Potassium", type: "number", step: "0.1", unit: "mEq/L", refRange: "3.5-5.1", required: false},
-                {label: "Blood Smear Notes/Morphology", name: "Blood_Smear_Notes", type: "textarea", rows: 2, required: false}
-            ],
-            "ecg": [
-                {label: "Heart Rate", name: "Heart_Rate", type: "number", unit: "bpm", refRange: "60-100", required: true},
-                {label: "Rhythm", name: "Rhythm", type: "text", placeholder: "e.g., Normal Sinus Rhythm", required: true},
-                {label: "PR Interval", name: "PR_Interval", type: "number", step: "1", unit: "ms", refRange: "120-200", required: false},
-                {label: "QRS Duration", name: "QRS_Duration", type: "number", step: "1", unit: "ms", refRange: "<120", required: false},
-                {label: "QT Interval", name: "QT_Interval", type: "number", step: "1", unit: "ms", refRange: "M:<440, F:<460", required: false},
-                {label: "QTc Interval", name: "QTc_Interval", type: "number", step: "1", unit: "ms", refRange: "M:<450, F:<470", required: false},
-                {label: "Axis (degrees)", name: "Axis", type: "text", placeholder: "e.g., Normal, LAD, RAD", required: false},
-                {label: "Key Waveform Findings", name: "Waveform_Findings", type: "textarea", rows: 3, placeholder: "Describe P waves, QRS complexes, ST-T changes...", required: false}
-            ],
-            "ultrasound": [
-                {label: "Exam Type", name: "examTypeField", type: "text", placeholder: "e.g., Whole Abdomen, Pelvic, Thyroid", required: true}
-                // For dynamic findings, we'll use an "Add Finding" button
-            ],
-            "drug test": [
-                {label: "Test Panel Type", name: "testPanelTypeField", type: "text", placeholder: "e.g., 5-Panel, 10-Panel + Alcohol", required: true},
-                {label: "Specimen Type", name: "DrugTest_Specimen_Type", type: "text", value: "Urine", required: false}
-                // For dynamic substances, we'll use an "Add Substance" button
-            ]
-            // Add more service types and their parameter templates here
-        };
-        
-        const interpretationFlags = /*[[${T(com.clinic.appointment_system.model.ResultInterpretationFlag).values()}]]*/ [
-            "NORMAL", "ABNORMAL", "CRITICAL_HIGH", "CRITICAL_LOW", "HIGH", "LOW", "POSITIVE", "NEGATIVE", "INCONCLUSIVE"
-        ];
+			// Predefined form templates for different services
+			const serviceFormTemplates = {
+				"blood test": [
+					{label: "Specimen Type", name: "specimenType", type: "text", value: "Whole Blood EDTA", placeholder: "e.g., Serum, Plasma", required: false},
+					{label: "WBC Count", name: "WBC_Count", type: "number", step: "0.01", unit: "x10⁹/L", refRange: "4.0-11.0", required: true},
+					{label: "Hemoglobin (HGB)", name: "Hemoglobin", type: "number", step: "0.1", unit: "g/dL", refRange: "M: 13.5-17.5, F: 12.0-15.5", required: true},
+					{label: "Hematocrit (HCT)", name: "Hematocrit", type: "number", step: "0.1", unit: "%", refRange: "M: 41-50, F: 36-44", required: false},
+					{label: "Platelet Count", name: "Platelet_Count", type: "number", step: "1", unit: "x10⁹/L", refRange: "150-450", required: false},
+					{label: "Glucose", name: "Glucose", type: "number", step: "1", unit: "mg/dL", refRange: "70-100 (fasting)", required: false},
+					{label: "Sodium (Na⁺)", name: "Sodium", type: "number", step: "1", unit: "mEq/L", refRange: "136-145", required: false},
+					{label: "Potassium (K⁺)", name: "Potassium", type: "number", step: "0.1", unit: "mEq/L", refRange: "3.5-5.1", required: false},
+					{label: "Blood Smear Notes/Morphology", name: "Blood_Smear_Notes", type: "textarea", rows: 2, required: false}
+				],
+				"ecg": [
+					{label: "Heart Rate", name: "Heart_Rate", type: "number", unit: "bpm", refRange: "60-100", required: true},
+					{label: "Rhythm", name: "Rhythm", type: "text", placeholder: "e.g., Normal Sinus Rhythm", required: true},
+					{label: "PR Interval", name: "PR_Interval", type: "number", step: "1", unit: "ms", refRange: "120-200", required: false},
+					{label: "QRS Duration", name: "QRS_Duration", type: "number", step: "1", unit: "ms", refRange: "<120", required: false},
+					{label: "QT Interval", name: "QT_Interval", type: "number", step: "1", unit: "ms", refRange: "M:<440, F:<460", required: false},
+					{label: "QTc Interval", name: "QTc_Interval", type: "number", step: "1", unit: "ms", refRange: "M:<450, F:<470", required: false},
+					{label: "Axis (degrees)", name: "Axis", type: "text", placeholder: "e.g., Normal, LAD, RAD", required: false},
+					{label: "Key Waveform Findings", name: "Waveform_Findings", type: "textarea", rows: 3, placeholder: "Describe P waves, QRS complexes, ST-T changes...", required: false}
+				],
+				"ultrasound": [
+					{label: "Exam Type", name: "examTypeField", type: "text", placeholder: "e.g., Whole Abdomen, Pelvic, Thyroid", required: true}
+					// For dynamic findings, we'll use an "Add Finding" button
+				],
+				"drug test": [
+					{label: "Test Panel Type", name: "testPanelTypeField", type: "text", placeholder: "e.g., 5-Panel, 10-Panel + Alcohol", required: true},
+					{label: "Specimen Type", name: "DrugTest_Specimen_Type", type: "text", value: "Urine", required: false}
+					// For dynamic substances, we'll use an "Add Substance" button
+				]
+				// Add more service types and their parameter templates here
+			};
 
-        // Fixed function to create parameter input groups
-        function createParameterInputGroup(paramDef, index, apptId) {
-            const groupDiv = document.createElement('div');
-            groupDiv.className = 'row parameter-group align-items-center';
-            
-            // Parameter Name (hidden)
-            const nameInput = document.createElement('input');
-            nameInput.type = 'hidden';
-            nameInput.name = `parameters[${index}].parameterName`;
-            nameInput.value = paramDef.name;
-            groupDiv.appendChild(nameInput);
+			const interpretationFlags = /*[[${T(com.clinic.appointment_system.model.ResultInterpretationFlag).values()}]]*/[
+				"NORMAL", "ABNORMAL", "CRITICAL_HIGH", "CRITICAL_LOW", "HIGH", "LOW", "POSITIVE", "NEGATIVE", "INCONCLUSIVE"
+			];
 
-            // Label Column
-            const labelCol = document.createElement('div');
-            labelCol.className = 'col-md-3';
-            
-            // Handle checkbox type differently
-            if (paramDef.type === 'checkbox') {
-                const checkboxWrapper = document.createElement('div');
-                checkboxWrapper.className = 'form-check';
-                
-                const checkboxInput = document.createElement('input');
-                checkboxInput.type = 'checkbox';
-                checkboxInput.className = 'form-check-input';
-                checkboxInput.id = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
-                checkboxInput.name = `parameters[${index}].valueBoolean`;
-                if (paramDef.value === 'true') checkboxInput.checked = true;
-                if (paramDef.required) checkboxInput.required = true;
-                
-                const checkboxLabel = document.createElement('label');
-                checkboxLabel.className = 'form-check-label ms-1';
-                checkboxLabel.htmlFor = checkboxInput.id;
-                checkboxLabel.textContent = paramDef.label + (paramDef.required ? ' *' : '');
-                if (paramDef.unit) checkboxLabel.textContent += ` (${paramDef.unit})`;
-                
-                checkboxWrapper.appendChild(checkboxInput);
-                checkboxWrapper.appendChild(checkboxLabel);
-                labelCol.appendChild(checkboxWrapper);
-            } else {
-                // Standard label for non-checkbox inputs
-                const label = document.createElement('label');
-                label.className = 'form-label form-label-sm mb-0';
-                label.htmlFor = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
-                label.textContent = paramDef.label + (paramDef.required ? ' *' : '');
-                if (paramDef.unit) label.textContent += ` (${paramDef.unit})`;
-                labelCol.appendChild(label);
-            }
-            
-            groupDiv.appendChild(labelCol);
+			// Fixed function to create parameter input groups
+			function createParameterInputGroup(paramDef, index, apptId) {
+				const groupDiv = document.createElement('div');
+				groupDiv.className = 'row parameter-group align-items-center';
 
-            // Value Input (not needed for checkbox as it's already in the label column)
-            if (paramDef.type !== 'checkbox') {
-                const valueCol = document.createElement('div');
-                valueCol.className = 'col-md-3';
-                
-                let valueInput;
-                
-                if (paramDef.type === 'textarea') {
-                    valueInput = document.createElement('textarea');
-                    valueInput.rows = paramDef.rows || 2;
-                    valueInput.className = 'form-control form-control-sm';
-                    valueInput.id = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
-                    valueInput.name = `parameters[${index}].valueString`;
-                    if (paramDef.placeholder) valueInput.placeholder = paramDef.placeholder;
-                    if (paramDef.value) valueInput.value = paramDef.value;
-                    if (paramDef.required) valueInput.required = true;
-                } else if (paramDef.type === 'select' && paramDef.options) {
-                    valueInput = document.createElement('select');
-                    valueInput.className = 'form-select form-select-sm';
-                    valueInput.id = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
-                    valueInput.name = `parameters[${index}].valueString`;
-                    
-                    // Add default empty option
-                    const defaultOption = document.createElement('option');
-                    defaultOption.value = '';
-                    defaultOption.textContent = 'Select an option';
-                    valueInput.appendChild(defaultOption);
-                    
-                    // Add all options from the parameter definition
-                    paramDef.options.forEach(opt => {
-                        const option = document.createElement('option');
-                        option.value = typeof opt === 'string' ? opt : opt.value;
-                        option.textContent = typeof opt === 'string' ? opt : opt.text;
-                        if (paramDef.value === option.value) option.selected = true;
-                        valueInput.appendChild(option);
-                    });
-                    
-                    if (paramDef.required) valueInput.required = true;
-                } else {
-                    // Standard input for text, number, etc.
-                    valueInput = document.createElement('input');
-                    valueInput.type = paramDef.type || 'text';
-                    valueInput.className = 'form-control form-control-sm';
-                    valueInput.id = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
-                    valueInput.name = `parameters[${index}].${paramDef.type === 'number' ? 'valueNumeric' : 'valueString'}`;
-                    
-                    if (paramDef.step) valueInput.step = paramDef.step;
-                    if (paramDef.value) valueInput.value = paramDef.value;
-                    if (paramDef.placeholder) valueInput.placeholder = paramDef.placeholder;
-                    if (paramDef.required) valueInput.required = true;
-                }
-                
-                valueCol.appendChild(valueInput);
-                groupDiv.appendChild(valueCol);
-            }
+				// Parameter Name (hidden)
+				const nameInput = document.createElement('input');
+				nameInput.type = 'hidden';
+				nameInput.name = `parameters[${index}].parameterName`;
+				nameInput.value = paramDef.name;
+				groupDiv.appendChild(nameInput);
 
-            // Unit (hidden)
-            const unitInput = document.createElement('input');
-            unitInput.type = 'hidden';
-            unitInput.name = `parameters[${index}].unit`;
-            unitInput.value = paramDef.unit || '';
-            groupDiv.appendChild(unitInput);
+				// Label Column
+				const labelCol = document.createElement('div');
+				labelCol.className = 'col-md-3';
 
-            // Reference Range
-            const refCol = document.createElement('div');
-            refCol.className = 'col-md-3';
-            const refInput = document.createElement('input');
-            refInput.type = 'text';
-            refInput.className = 'form-control form-control-sm';
-            refInput.name = `parameters[${index}].referenceRange`;
-            refInput.value = paramDef.refRange || '';
-            refInput.placeholder = 'Ref. Range';
-            refCol.appendChild(refInput);
-            groupDiv.appendChild(refCol);
+				// Handle checkbox type differently
+				if (paramDef.type === 'checkbox') {
+					const checkboxWrapper = document.createElement('div');
+					checkboxWrapper.className = 'form-check';
 
-            // Interpretation Flag
-            const flagCol = document.createElement('div');
-            flagCol.className = 'col-md-3';
-            const flagSelect = document.createElement('select');
-            flagSelect.className = 'form-select form-select-sm';
-            flagSelect.name = `parameters[${index}].interpretationFlag`;
-            
-            const defaultOption = document.createElement('option');
-            defaultOption.value = "";
-            defaultOption.textContent = "Select Flag (Optional)";
-            flagSelect.appendChild(defaultOption);
-            
-            interpretationFlags.forEach(flag => {
-                const option = document.createElement('option');
-                option.value = flag;
-                option.textContent = flag.replace(/_/g, ' ').replace(/\w\S*/g, (w) => (w.replace(/^\w/, (c) => c.toUpperCase())));
-                flagSelect.appendChild(option);
-            });
-            
-            flagCol.appendChild(flagSelect);
-            groupDiv.appendChild(flagCol);
-            
-            // Display Order (hidden)
-            const orderInput = document.createElement('input');
-            orderInput.type = 'hidden';
-            orderInput.name = `parameters[${index}].displayOrder`;
-            orderInput.value = index;
-            groupDiv.appendChild(orderInput);
+					const checkboxInput = document.createElement('input');
+					checkboxInput.type = 'checkbox';
+					checkboxInput.className = 'form-check-input';
+					checkboxInput.id = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
+					checkboxInput.name = `parameters[${index}].valueBoolean`;
+					if (paramDef.value === 'true') checkboxInput.checked = true;
+					if (paramDef.required) checkboxInput.required = true;
 
-            return groupDiv;
-        }
-        
-        // Fixed function to add dynamic parameter rows
-        function addDynamicParameterRow(container, type, index, apptId, defaultName = '', defaultValue = '') {
-            const groupDiv = document.createElement('div');
-            groupDiv.className = 'row parameter-group align-items-center dynamic-param-row';
-            
-            // For drug test substances, create a specialized row
-            if (type === 'drug-test') {
-                groupDiv.innerHTML = `
+					const checkboxLabel = document.createElement('label');
+					checkboxLabel.className = 'form-check-label ms-1';
+					checkboxLabel.htmlFor = checkboxInput.id;
+					checkboxLabel.textContent = paramDef.label + (paramDef.required ? ' *' : '');
+					if (paramDef.unit) checkboxLabel.textContent += ` (${paramDef.unit})`;
+
+					checkboxWrapper.appendChild(checkboxInput);
+					checkboxWrapper.appendChild(checkboxLabel);
+					labelCol.appendChild(checkboxWrapper);
+				} else {
+					// Standard label for non-checkbox inputs
+					const label = document.createElement('label');
+					label.className = 'form-label form-label-sm mb-0';
+					label.htmlFor = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
+					label.textContent = paramDef.label + (paramDef.required ? ' *' : '');
+					if (paramDef.unit) label.textContent += ` (${paramDef.unit})`;
+					labelCol.appendChild(label);
+				}
+
+				groupDiv.appendChild(labelCol);
+
+				// Value Input (not needed for checkbox as it's already in the label column)
+				if (paramDef.type !== 'checkbox') {
+					const valueCol = document.createElement('div');
+					valueCol.className = 'col-md-3';
+
+					let valueInput;
+
+					if (paramDef.type === 'textarea') {
+						valueInput = document.createElement('textarea');
+						valueInput.rows = paramDef.rows || 2;
+						valueInput.className = 'form-control form-control-sm';
+						valueInput.id = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
+						valueInput.name = `parameters[${index}].valueString`;
+						if (paramDef.placeholder) valueInput.placeholder = paramDef.placeholder;
+						if (paramDef.value) valueInput.value = paramDef.value;
+						if (paramDef.required) valueInput.required = true;
+					} else if (paramDef.type === 'select' && paramDef.options) {
+						valueInput = document.createElement('select');
+						valueInput.className = 'form-select form-select-sm';
+						valueInput.id = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
+						valueInput.name = `parameters[${index}].valueString`;
+
+						// Add default empty option
+						const defaultOption = document.createElement('option');
+						defaultOption.value = '';
+						defaultOption.textContent = 'Select an option';
+						valueInput.appendChild(defaultOption);
+
+						// Add all options from the parameter definition
+						paramDef.options.forEach(opt => {
+							const option = document.createElement('option');
+							option.value = typeof opt === 'string' ? opt : opt.value;
+							option.textContent = typeof opt === 'string' ? opt : opt.text;
+							if (paramDef.value === option.value) option.selected = true;
+							valueInput.appendChild(option);
+						});
+
+						if (paramDef.required) valueInput.required = true;
+					} else {
+						// Standard input for text, number, etc.
+						valueInput = document.createElement('input');
+						valueInput.type = paramDef.type || 'text';
+						valueInput.className = 'form-control form-control-sm';
+						valueInput.id = `paramValue-${apptId}-${index}-${paramDef.name.replace(/\s+/g, '')}`;
+						valueInput.name = `parameters[${index}].${paramDef.type === 'number' ? 'valueNumeric' : 'valueString'}`;
+
+						if (paramDef.step) valueInput.step = paramDef.step;
+						if (paramDef.value) valueInput.value = paramDef.value;
+						if (paramDef.placeholder) valueInput.placeholder = paramDef.placeholder;
+						if (paramDef.required) valueInput.required = true;
+					}
+
+					valueCol.appendChild(valueInput);
+					groupDiv.appendChild(valueCol);
+				}
+
+				// Unit (hidden)
+				const unitInput = document.createElement('input');
+				unitInput.type = 'hidden';
+				unitInput.name = `parameters[${index}].unit`;
+				unitInput.value = paramDef.unit || '';
+				groupDiv.appendChild(unitInput);
+
+				// Reference Range
+				const refCol = document.createElement('div');
+				refCol.className = 'col-md-3';
+				const refInput = document.createElement('input');
+				refInput.type = 'text';
+				refInput.className = 'form-control form-control-sm';
+				refInput.name = `parameters[${index}].referenceRange`;
+				refInput.value = paramDef.refRange || '';
+				refInput.placeholder = 'Ref. Range';
+				refCol.appendChild(refInput);
+				groupDiv.appendChild(refCol);
+
+				// Interpretation Flag
+				const flagCol = document.createElement('div');
+				flagCol.className = 'col-md-3';
+				const flagSelect = document.createElement('select');
+				flagSelect.className = 'form-select form-select-sm';
+				flagSelect.name = `parameters[${index}].interpretationFlag`;
+
+				const defaultOption = document.createElement('option');
+				defaultOption.value = "";
+				defaultOption.textContent = "Select Flag (Optional)";
+				flagSelect.appendChild(defaultOption);
+
+				interpretationFlags.forEach(flag => {
+					const option = document.createElement('option');
+					option.value = flag;
+					option.textContent = flag.replace(/_/g, ' ').replace(/\w\S*/g, (w) => (w.replace(/^\w/, (c) => c.toUpperCase())));
+					flagSelect.appendChild(option);
+				});
+
+				flagCol.appendChild(flagSelect);
+				groupDiv.appendChild(flagCol);
+
+				// Display Order (hidden)
+				const orderInput = document.createElement('input');
+				orderInput.type = 'hidden';
+				orderInput.name = `parameters[${index}].displayOrder`;
+				orderInput.value = index;
+				groupDiv.appendChild(orderInput);
+
+				return groupDiv;
+			}
+
+			// Fixed function to add dynamic parameter rows
+			function addDynamicParameterRow(container, type, index, apptId, defaultName = '', defaultValue = '') {
+				const groupDiv = document.createElement('div');
+				groupDiv.className = 'row parameter-group align-items-center dynamic-param-row';
+
+				// For drug test substances, create a specialized row
+				if (type === 'drug-test') {
+					groupDiv.innerHTML = `
                     <div class="col-md-4">
                         <input type="text" name="parameters[${index}].parameterName" class="form-control form-control-sm" placeholder="Substance Name (e.g., THC)" value="${defaultName}" required>
                     </div>
@@ -448,9 +534,9 @@
                     </div>
                     <input type="hidden" name="parameters[${index}].displayOrder" value="${index}">
                 `;
-            } else {
-                // Default dynamic row for ultrasound findings or other custom parameters
-                groupDiv.innerHTML = `
+				} else {
+					// Default dynamic row for ultrasound findings or other custom parameters
+					groupDiv.innerHTML = `
                     <div class="col-md-3">
                         <input type="text" name="parameters[${index}].parameterName" class="form-control form-control-sm" placeholder="Parameter Name (e.g., Finding)" value="${defaultName}" required>
                     </div>
@@ -468,248 +554,249 @@
                     </div>
                     <input type="hidden" name="parameters[${index}].displayOrder" value="${index}">
                 `;
-            }
-            
-            container.appendChild(groupDiv);
-            
-            // Add event listener to the remove button
-            groupDiv.querySelector('.remove-dynamic-param').addEventListener('click', function() {
-                groupDiv.remove();
-                // Re-index parameters after removal
-                reindexParameters(container);
-            });
-            
-            return groupDiv;
-        }
-        
-        // Helper function to reindex parameters after adding/removing
-        function reindexParameters(container) {
-            const rows = container.querySelectorAll('.dynamic-param-row');
-            rows.forEach((row, idx) => {
-                // Update all input names and display order
-                row.querySelectorAll('input, select, textarea').forEach(input => {
-                    const name = input.name;
-                    if (name && name.includes('parameters[')) {
-                        const newName = name.replace(/parameters\[\d+\]/, `parameters[${idx}]`);
-                        input.name = newName;
-                    }
-                });
-                
-                // Update display order specifically
-                const displayOrderInput = row.querySelector('input[name$=".displayOrder"]');
-                if (displayOrderInput) {
-                    displayOrderInput.value = idx;
-                }
-            });
-        }
+				}
 
-        // Modal event handler - fixed to properly initialize parameter fields
-        document.querySelectorAll('.modal.fade').forEach(modalElement => {
-            // Fix for modal scrolling - ensure Bootstrap initializes the modal properly
-            const modalInstance = new bootstrap.Modal(modalElement, {
-                backdrop: true,
-                keyboard: true,
-                focus: true
-            });
-            
-            modalElement.addEventListener('show.bs.modal', function (event) {
-                const button = event.relatedTarget; // Button that triggered the modal
-                const appointmentId = button.getAttribute('data-appointment-id');
-                const serviceNamesRaw = button.getAttribute('data-service-names'); // "Service A, Service B"
-                const serviceNames = serviceNamesRaw ? serviceNamesRaw.toLowerCase().split(',').map(s => s.trim()) : [];
-                
-                const dynamicArea = this.querySelector('.dynamic-parameters-area');
-                dynamicArea.innerHTML = ''; // Clear previous dynamic content
-                
-                let parameterIndex = 0;
-                let specificFormRendered = false;
+				container.appendChild(groupDiv);
 
-                // Handle specific service form fields
-                serviceNames.forEach(serviceNameKey => {
-                    const templateKey = Object.keys(serviceFormTemplates).find(k => serviceNameKey.includes(k));
-                    if (templateKey && serviceFormTemplates[templateKey]) {
-                        const paramsForService = serviceFormTemplates[templateKey];
-                        const serviceSection = document.createElement('div');
-                        serviceSection.className = 'specific-results-area';
-                        serviceSection.setAttribute('data-service-trigger', templateKey);
-                        
-                        const title = document.createElement('h6');
-                        title.textContent = templateKey.replace(/\b\w/g, l => l.toUpperCase()) + " Parameters:";
-                        serviceSection.appendChild(title);
-                        
-                        paramsForService.forEach(paramDef => {
-                            serviceSection.appendChild(createParameterInputGroup(paramDef, parameterIndex++, appointmentId));
-                        });
-                        
-                        dynamicArea.appendChild(serviceSection);
-                        specificFormRendered = true;
-                    }
-                });
-                
-                // Special handling for Ultrasound "Findings"
-                if (serviceNames.some(s => s.includes('ultrasound'))) {
-                    let ultrasoundSection = dynamicArea.querySelector('.specific-results-area[data-service-trigger="ultrasound"]');
-                    
-                    if (!ultrasoundSection) {
-                        ultrasoundSection = document.createElement('div');
-                        ultrasoundSection.className = 'specific-results-area';
-                        ultrasoundSection.setAttribute('data-service-trigger', 'ultrasound');
-                        
-                        const title = document.createElement('h6');
-                        title.textContent = "Ultrasound Parameters:";
-                        ultrasoundSection.appendChild(title);
-                        
-                        // Add fixed Ultrasound fields if any
-                        const examTypeField = serviceFormTemplates.ultrasound.find(p => p.name === 'examTypeField');
-                        if (examTypeField) {
-                            ultrasoundSection.appendChild(createParameterInputGroup(examTypeField, parameterIndex++, appointmentId));
-                        }
-                        
-                        dynamicArea.appendChild(ultrasoundSection);
-                    }
-                    
-                    const findingsContainer = document.createElement('div');
-                    findingsContainer.id = `ultrasoundFindingsContainer-${appointmentId}`;
-                    findingsContainer.className = 'ultrasound-findings-container';
-                    
-                    const addFindingBtn = document.createElement('button');
-                    addFindingBtn.type = 'button';
-                    addFindingBtn.className = 'btn btn-sm btn-outline-secondary btn-add-parameter mb-2';
-                    addFindingBtn.innerHTML = '<i class="bi bi-plus-circle"></i> Add Ultrasound Finding/Measurement';
-                    addFindingBtn.onclick = function() {
-                        const newIndex = findingsContainer.querySelectorAll('.dynamic-param-row').length + parameterIndex;
-                        addDynamicParameterRow(findingsContainer, 'ultrasound', newIndex, appointmentId, 'Ultrasound Finding');
-                        reindexParameters(findingsContainer);
-                    };
-                    
-                    ultrasoundSection.appendChild(addFindingBtn);
-                    ultrasoundSection.appendChild(findingsContainer);
-                    
-                    // Add one finding by default
-                    addDynamicParameterRow(findingsContainer, 'ultrasound', parameterIndex++, appointmentId, 'Ultrasound Finding');
-                    specificFormRendered = true;
-                }
+				// Add event listener to the remove button
+				groupDiv.querySelector('.remove-dynamic-param').addEventListener('click', function () {
+					groupDiv.remove();
+					// Re-index parameters after removal
+					reindexParameters(container);
+				});
 
-                // Special handling for Drug Test "Substances"
-                if (serviceNames.some(s => s.includes('drug test'))) {
-                    let drugTestSection = dynamicArea.querySelector('.specific-results-area[data-service-trigger="drug test"]');
-                    
-                    if (!drugTestSection) {
-                        drugTestSection = document.createElement('div');
-                        drugTestSection.className = 'specific-results-area';
-                        drugTestSection.setAttribute('data-service-trigger', 'drug test');
-                        
-                        const title = document.createElement('h6');
-                        title.textContent = "Drug Test Parameters:";
-                        drugTestSection.appendChild(title);
-                        
-                        // Add fixed Drug Test fields
-                        serviceFormTemplates['drug test'].forEach(paramDef => {
-                            drugTestSection.appendChild(createParameterInputGroup(paramDef, parameterIndex++, appointmentId));
-                        });
-                        
-                        dynamicArea.appendChild(drugTestSection);
-                    }
-                    
-                    const substancesContainer = document.createElement('div');
-                    substancesContainer.id = `drugTestSubstancesContainer-${appointmentId}`;
-                    substancesContainer.className = 'drug-test-substances-container';
-                    
-                    const addSubstanceBtn = document.createElement('button');
-                    addSubstanceBtn.type = 'button';
-                    addSubstanceBtn.className = 'btn btn-sm btn-outline-secondary btn-add-parameter mb-2';
-                    addSubstanceBtn.innerHTML = '<i class="bi bi-plus-circle"></i> Add Substance Tested';
-                    addSubstanceBtn.onclick = function() {
-                        const newIndex = substancesContainer.querySelectorAll('.dynamic-param-row').length + parameterIndex;
-                        addDynamicParameterRow(substancesContainer, 'drug-test', newIndex, appointmentId);
-                        reindexParameters(substancesContainer);
-                    };
-                    
-                    drugTestSection.appendChild(addSubstanceBtn);
-                    drugTestSection.appendChild(substancesContainer);
-                    
-                    // Add one substance row by default
-                    addDynamicParameterRow(substancesContainer, 'drug-test', parameterIndex++, appointmentId);
-                    specificFormRendered = true;
-                }
+				return groupDiv;
+			}
 
-                // If no specific form was rendered, show a message
-                if (!specificFormRendered) {
-                    dynamicArea.innerHTML = '<p class="text-muted text-center">No specific result fields configured for this service type. Please use the Overall Summary field.</p>';
-                }
-                
-                // Clear form fields
-                this.querySelector('textarea[name="overallSummaryOrInterpretation"]').value = '';
-                this.querySelector('input[name="specimenCollectionTimestamp"]').value = '';
-                this.querySelector('input[name="externalReportUrl"]').value = '';
-                this.querySelector('input[name="attachmentDescription"]').value = '';
-                
-                // Reset validation state
-                this.querySelector('form.result-input-form').classList.remove('was-validated');
-                
-                // Fix for modal scrolling - ensure the modal body is scrollable
-                setTimeout(() => {
-                    const modalBody = this.querySelector('.modal-body');
-                    if (modalBody) {
-                        modalBody.style.overflowY = 'auto';
-                        modalBody.style.maxHeight = 'calc(100vh - 210px)';
-                    }
-                }, 100);
-            });
-            
-            // Additional event listener to ensure scrolling works after modal is fully shown
-            modalElement.addEventListener('shown.bs.modal', function() {
-                const modalBody = this.querySelector('.modal-body');
-                if (modalBody) {
-                    modalBody.style.overflowY = 'auto';
-                    modalBody.style.maxHeight = 'calc(100vh - 210px)';
-                }
-            });
-        });
+			// Helper function to reindex parameters after adding/removing
+			function reindexParameters(container) {
+				const rows = container.querySelectorAll('.dynamic-param-row');
+				rows.forEach((row, idx) => {
+					// Update all input names and display order
+					row.querySelectorAll('input, select, textarea').forEach(input => {
+						const name = input.name;
+						if (name && name.includes('parameters[')) {
+							const newName = name.replace(/parameters\[\d+\]/, `parameters[${idx}]`);
+							input.name = newName;
+						}
+					});
 
-        // Form validation
-        document.querySelectorAll('form.needs-validation').forEach(form => {
-            form.addEventListener('submit', function(event) {
-                // Find all dynamic parameter containers
-                const dynamicContainers = form.querySelectorAll('.ultrasound-findings-container, .drug-test-substances-container');
-                
-                // Reindex all dynamic parameters before submission
-                dynamicContainers.forEach(container => {
-                    reindexParameters(container);
-                });
-                
-                // Check form validity
-                if (!form.checkValidity()) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    
-                    // Find first invalid element and focus it
-                    const firstInvalid = form.querySelector(':invalid');
-                    if (firstInvalid) {
-                        firstInvalid.focus();
-                        alert("Please fill out all required fields and correct any errors.");
-                    }
-                }
-                
-                form.classList.add('was-validated');
-            }, false);
-        });
-        
-        // Auto-open modal if there was a validation error
-        const openModalHint = document.getElementById('openModalHint');
-        if (openModalHint) {
-            const apptIdToOpen = openModalHint.getAttribute('data-appointment-id');
-            if (apptIdToOpen) {
-                const btnToTrigger = document.querySelector(`.complete-service-btn[data-appointment-id="${apptIdToOpen}"]`);
-                if (btnToTrigger) {
-                    setTimeout(() => {
-                        btnToTrigger.click();
-                    }, 500); // Small delay to ensure DOM is ready
-                }
-            }
-        }
-    });
-    /*]]>*/
-</script>
+					// Update display order specifically
+					const displayOrderInput = row.querySelector('input[name$=".displayOrder"]');
+					if (displayOrderInput) {
+						displayOrderInput.value = idx;
+					}
+				});
+			}
+
+			// Modal event handler - fixed to properly initialize parameter fields
+			document.querySelectorAll('.modal.fade').forEach(modalElement => {
+				// Fix for modal scrolling - ensure Bootstrap initializes the modal properly
+				const modalInstance = new bootstrap.Modal(modalElement, {
+					backdrop: true,
+					keyboard: true,
+					focus: true
+				});
+
+				modalElement.addEventListener('show.bs.modal', function (event) {
+					const button = event.relatedTarget; // Button that triggered the modal
+					const appointmentId = button.getAttribute('data-appointment-id');
+					const serviceNamesRaw = button.getAttribute('data-service-names'); // "Service A, Service B"
+					const serviceNames = serviceNamesRaw ? serviceNamesRaw.toLowerCase().split(',').map(s => s.trim()) : [];
+
+					const dynamicArea = this.querySelector('.dynamic-parameters-area');
+					dynamicArea.innerHTML = ''; // Clear previous dynamic content
+
+					let parameterIndex = 0;
+					let specificFormRendered = false;
+
+					// Handle specific service form fields
+					serviceNames.forEach(serviceNameKey => {
+						const templateKey = Object.keys(serviceFormTemplates).find(k => serviceNameKey.includes(k));
+						if (templateKey && serviceFormTemplates[templateKey]) {
+							const paramsForService = serviceFormTemplates[templateKey];
+							const serviceSection = document.createElement('div');
+							serviceSection.className = 'specific-results-area';
+							serviceSection.setAttribute('data-service-trigger', templateKey);
+
+							const title = document.createElement('h6');
+							title.textContent = templateKey.replace(/\b\w/g, l => l.toUpperCase()) + " Parameters:";
+							serviceSection.appendChild(title);
+
+							paramsForService.forEach(paramDef => {
+								serviceSection.appendChild(createParameterInputGroup(paramDef, parameterIndex++, appointmentId));
+							});
+
+							dynamicArea.appendChild(serviceSection);
+							specificFormRendered = true;
+						}
+					});
+
+					// Special handling for Ultrasound "Findings"
+					if (serviceNames.some(s => s.includes('ultrasound'))) {
+						let ultrasoundSection = dynamicArea.querySelector('.specific-results-area[data-service-trigger="ultrasound"]');
+
+						if (!ultrasoundSection) {
+							ultrasoundSection = document.createElement('div');
+							ultrasoundSection.className = 'specific-results-area';
+							ultrasoundSection.setAttribute('data-service-trigger', 'ultrasound');
+
+							const title = document.createElement('h6');
+							title.textContent = "Ultrasound Parameters:";
+							ultrasoundSection.appendChild(title);
+
+							// Add fixed Ultrasound fields if any
+							const examTypeField = serviceFormTemplates.ultrasound.find(p => p.name === 'examTypeField');
+							if (examTypeField) {
+								ultrasoundSection.appendChild(createParameterInputGroup(examTypeField, parameterIndex++, appointmentId));
+							}
+
+							dynamicArea.appendChild(ultrasoundSection);
+						}
+
+						const findingsContainer = document.createElement('div');
+						findingsContainer.id = `ultrasoundFindingsContainer-${appointmentId}`;
+						findingsContainer.className = 'ultrasound-findings-container';
+
+						const addFindingBtn = document.createElement('button');
+						addFindingBtn.type = 'button';
+						addFindingBtn.className = 'btn btn-sm btn-outline-secondary btn-add-parameter mb-2';
+						addFindingBtn.innerHTML = '<i class="bi bi-plus-circle"></i> Add Ultrasound Finding/Measurement';
+						addFindingBtn.onclick = function () {
+							const newIndex = findingsContainer.querySelectorAll('.dynamic-param-row').length + parameterIndex;
+							addDynamicParameterRow(findingsContainer, 'ultrasound', newIndex, appointmentId, 'Ultrasound Finding');
+							reindexParameters(findingsContainer);
+						};
+
+						ultrasoundSection.appendChild(addFindingBtn);
+						ultrasoundSection.appendChild(findingsContainer);
+
+						// Add one finding by default
+						addDynamicParameterRow(findingsContainer, 'ultrasound', parameterIndex++, appointmentId, 'Ultrasound Finding');
+						specificFormRendered = true;
+					}
+
+					// Special handling for Drug Test "Substances"
+					if (serviceNames.some(s => s.includes('drug test'))) {
+						let drugTestSection = dynamicArea.querySelector('.specific-results-area[data-service-trigger="drug test"]');
+
+						if (!drugTestSection) {
+							drugTestSection = document.createElement('div');
+							drugTestSection.className = 'specific-results-area';
+							drugTestSection.setAttribute('data-service-trigger', 'drug test');
+
+							const title = document.createElement('h6');
+							title.textContent = "Drug Test Parameters:";
+							drugTestSection.appendChild(title);
+
+							// Add fixed Drug Test fields
+							serviceFormTemplates['drug test'].forEach(paramDef => {
+								drugTestSection.appendChild(createParameterInputGroup(paramDef, parameterIndex++, appointmentId));
+							});
+
+							dynamicArea.appendChild(drugTestSection);
+						}
+
+						const substancesContainer = document.createElement('div');
+						substancesContainer.id = `drugTestSubstancesContainer-${appointmentId}`;
+						substancesContainer.className = 'drug-test-substances-container';
+
+						const addSubstanceBtn = document.createElement('button');
+						addSubstanceBtn.type = 'button';
+						addSubstanceBtn.className = 'btn btn-sm btn-outline-secondary btn-add-parameter mb-2';
+						addSubstanceBtn.innerHTML = '<i class="bi bi-plus-circle"></i> Add Substance Tested';
+						addSubstanceBtn.onclick = function () {
+							const newIndex = substancesContainer.querySelectorAll('.dynamic-param-row').length + parameterIndex;
+							addDynamicParameterRow(substancesContainer, 'drug-test', newIndex, appointmentId);
+							reindexParameters(substancesContainer);
+						};
+
+						drugTestSection.appendChild(addSubstanceBtn);
+						drugTestSection.appendChild(substancesContainer);
+
+						// Add one substance row by default
+						addDynamicParameterRow(substancesContainer, 'drug-test', parameterIndex++, appointmentId);
+						specificFormRendered = true;
+					}
+
+					// If no specific form was rendered, show a message
+					if (!specificFormRendered) {
+						dynamicArea.innerHTML = '<p class="text-muted text-center">No specific result fields configured for this service type. Please use the Overall Summary field.</p>';
+					}
+
+					// Clear form fields
+					this.querySelector('textarea[name="overallSummaryOrInterpretation"]').value = '';
+					this.querySelector('input[name="specimenCollectionTimestamp"]').value = '';
+					this.querySelector('input[name="externalReportUrl"]').value = '';
+					this.querySelector('input[name="attachmentDescription"]').value = '';
+
+					// Reset validation state
+					this.querySelector('form.result-input-form').classList.remove('was-validated');
+
+					// Fix for modal scrolling - ensure the modal body is scrollable
+					setTimeout(() => {
+						const modalBody = this.querySelector('.modal-body');
+						if (modalBody) {
+							modalBody.style.overflowY = 'auto';
+							modalBody.style.maxHeight = 'calc(100vh - 210px)';
+						}
+					}, 100);
+				});
+
+				// Additional event listener to ensure scrolling works after modal is fully shown
+				modalElement.addEventListener('shown.bs.modal', function () {
+					const modalBody = this.querySelector('.modal-body');
+					if (modalBody) {
+						modalBody.style.overflowY = 'auto';
+						modalBody.style.maxHeight = 'calc(100vh - 210px)';
+					}
+				});
+			});
+
+			// Form validation
+			document.querySelectorAll('form.needs-validation').forEach(form => {
+				form.addEventListener('submit', function (event) {
+					// Find all dynamic parameter containers
+					const dynamicContainers = form.querySelectorAll('.ultrasound-findings-container, .drug-test-substances-container');
+
+					// Reindex all dynamic parameters before submission
+					dynamicContainers.forEach(container => {
+						reindexParameters(container);
+					});
+
+					// Check form validity
+					if (!form.checkValidity()) {
+						event.preventDefault();
+						event.stopPropagation();
+
+						// Find first invalid element and focus it
+						const firstInvalid = form.querySelector(':invalid');
+						if (firstInvalid) {
+							firstInvalid.focus();
+							alert("Please fill out all required fields and correct any errors.");
+						}
+					}
+
+					form.classList.add('was-validated');
+				}, false);
+			});
+
+			// Auto-open modal if there was a validation error
+			const openModalHint = document.getElementById('openModalHint');
+			if (openModalHint) {
+				const apptIdToOpen = openModalHint.getAttribute('data-appointment-id');
+				if (apptIdToOpen) {
+					const btnToTrigger = document.querySelector(`.complete-service-btn[data-appointment-id="${apptIdToOpen}"]`);
+					if (btnToTrigger) {
+						setTimeout(() => {
+							btnToTrigger.click();
+						}, 500); // Small delay to ensure DOM is ready
+					}
+				}
+			}
+		});
+		/*]]>*/
+	</script>
 </body>
+
 </html>

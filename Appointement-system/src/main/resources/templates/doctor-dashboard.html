@@ -1,398 +1,518 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
 <head>
-    <title>Doctor Dashboard</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" th:href="@{/css/doctor-dashboard.css}">
-    <meta name="_csrf" th:content="${_csrf?.token}"/>
-    <meta name="_csrf_parameter" th:content="${_csrf?.parameterName}"/>
-    <style>
-        .findings-modal-body, #patientHistoryModalBody {
-            max-height: 70vh;
-            overflow-y: auto;
-        }
-        .table th, .table td {
-            vertical-align: middle;
-        }
-        .history-item {
-            padding: 0.75rem;
-            border-bottom: 1px solid #eee;
-        }
-        .history-item:last-child {
-            border-bottom: none;
-        }
-        .findings-preview-modal {
-            white-space: pre-wrap;
-            font-size: 0.9em;
-            background-color: #f8f9fa;
-            padding: 0.75rem;
-            border: 1px solid #e9ecef;
-            border-radius: 0.25rem;
-            margin-top: 0.5rem;
-        }
-        .action-button + .action-button { /* Add some space between action buttons */
-            margin-left: 0.25rem;
-        }
-        .form-label-sm {
-            font-size: 0.875rem;
-            font-weight: 600;
-        }
-    </style>
+	<title>Doctor Dashboard</title>
+	<base th:href="@{/}" />
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+	<link rel="stylesheet" th:href="@{/css/doctor-dashboard.css}">
+	<meta name="_csrf" th:content="${_csrf?.token}" />
+	<meta name="_csrf_parameter" th:content="${_csrf?.parameterName}" />
+	<style>
+		.findings-modal-body,
+		#patientHistoryModalBody {
+			max-height: 70vh;
+			overflow-y: auto;
+		}
+
+		.table th,
+		.table td {
+			vertical-align: middle;
+		}
+
+		.history-item {
+			padding: 0.75rem;
+			border-bottom: 1px solid #eee;
+		}
+
+		.history-item:last-child {
+			border-bottom: none;
+		}
+
+		.findings-preview-modal {
+			white-space: pre-wrap;
+			font-size: 0.9em;
+			background-color: #f8f9fa;
+			padding: 0.75rem;
+			border: 1px solid #e9ecef;
+			border-radius: 0.25rem;
+			margin-top: 0.5rem;
+		}
+
+		.action-button+.action-button {
+			/* Add some space between action buttons */
+			margin-left: 0.25rem;
+		}
+
+		.form-label-sm {
+			font-size: 0.875rem;
+			font-weight: 600;
+		}
+	</style>
 </head>
+
 <body>
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="mb-0" th:text="'Welcome, Dr. ' + ${doctorName}">Doctor Dashboard</h1>
-        <div>
-            <a class="btn btn-info me-2" th:href="@{/doctor/availability}">
-                <i class="bi bi-calendar-week"></i> Manage Schedule
-            </a>
-            <form th:action="@{/logout}" method="post" style="display: inline;">
-                <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
-                <button type="submit" class="btn btn-danger">
-                    <i class="bi bi-box-arrow-right"></i> Logout
-                </button>
-            </form>
-        </div>
-    </div>
+	<div class="container mt-4">
+		<div class="d-flex justify-content-between align-items-center mb-4">
+			<h1 class="mb-0" th:text="'Welcome, Dr. ' + ${doctorName}">Doctor Dashboard</h1>
+			<div>
+				<a class="btn btn-info me-2" th:href="@{/doctor/availability}">
+					<i class="bi bi-calendar-week"></i> Manage Schedule
+				</a>
+				<form th:action="@{/logout}" method="post" style="display: inline;">
+					<input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
+					<button type="submit" class="btn btn-danger">
+						<i class="bi bi-box-arrow-right"></i> Logout
+					</button>
+				</form>
+			</div>
+		</div>
 
-     <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i> <span th:text="${successMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="bi bi-exclamation-triangle-fill me-2"></i> <span th:text="${errorMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-     <div th:if="${infoMessage}" class="alert alert-info alert-dismissible fade show" role="alert">
-        <i class="bi bi-info-circle-fill me-2"></i> <span th:text="${infoMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
+		<div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+			<i class="bi bi-check-circle-fill me-2"></i> <span th:text="${successMessage}"></span>
+			<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+		</div>
+		<div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+			<i class="bi bi-exclamation-triangle-fill me-2"></i> <span th:text="${errorMessage}"></span>
+			<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+		</div>
+		<div th:if="${infoMessage}" class="alert alert-info alert-dismissible fade show" role="alert">
+			<i class="bi bi-info-circle-fill me-2"></i> <span th:text="${infoMessage}"></span>
+			<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+		</div>
 
-    <div class="card mb-4">
-        <div class="card-header bg-light">
-            <h5 class="mb-0"><i class="bi bi-filter"></i> Filter Your Appointments</h5>
-        </div>
-        <div class="card-body">
-            <form id="filterForm" th:action="@{/doctor/dashboard}" method="get" class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label for="filterStatus" class="form-label">Status</label>
-                    <select class="form-select form-select-sm" id="filterStatus" name="status" th:value="${selectedStatus}">
-                        <option value="">All Statuses</option>
-                        <option value="Pending" th:selected="${selectedStatus == 'Pending'}">Pending</option>
-                        <option value="Confirmed" th:selected="${selectedStatus == 'Confirmed'}">Confirmed</option>
-                        <option value="Done" th:selected="${selectedStatus == 'Done'}">Done</option>
-                        <option value="Cancelled" th:selected="${selectedStatus == 'Cancelled'}">Cancelled</option>
-                        <option value="Missed" th:selected="${selectedStatus == 'Missed'}">Missed</option>
-                        <option value="No Show" th:selected="${selectedStatus == 'No Show'}">No Show</option>
-                    </select>
-                </div>
-                 <div class="col-md-2">
-                    <label for="filterPeriod" class="form-label">Period</label>
-                    <select class="form-select form-select-sm" id="filterPeriod" name="period" th:value="${selectedPeriod}">
-                        <option value="">All Time</option>
-                        <option value="today" th:selected="${selectedPeriod == 'today'}">Today</option>
-                        <option value="week" th:selected="${selectedPeriod == 'week'}">This Week</option>
-                        <option value="month" th:selected="${selectedPeriod == 'month'}">This Month</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label for="sortOrder" class="form-label">Sort By</label>
-                    <select class="form-select form-select-sm" id="sortOrder" name="sort" th:value="${selectedSort}">
-                        <option value="newest" th:selected="${selectedSort == 'newest'}">Newest First</option>
-                        <option value="oldest" th:selected="${selectedSort == 'oldest'}">Oldest First</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label for="searchTerm" class="form-label">Search Own Appts</label>
-                    <input type="text" class="form-control form-control-sm" id="searchTerm" name="search" placeholder="Patient name, reason..." th:value="${searchTerm}">
-                </div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-funnel-fill"></i> Apply</button>
-                </div>
-            </form>
-        </div>
-    </div>
+		<div class="card mb-4">
+			<div class="card-header bg-light">
+				<h5 class="mb-0"><i class="bi bi-filter"></i> Filter Your Appointments</h5>
+			</div>
+			<div class="card-body">
+				<form id="filterForm" th:action="@{/doctor/dashboard}" method="get" class="row g-3 align-items-end">
+					<div class="col-md-3">
+						<label for="filterStatus" class="form-label">Status</label>
+						<select class="form-select form-select-sm" id="filterStatus" name="status"
+							th:value="${selectedStatus}">
+							<option value="">All Statuses</option>
+							<option value="Pending" th:selected="${selectedStatus == 'Pending'}">Pending</option>
+							<option value="Confirmed" th:selected="${selectedStatus == 'Confirmed'}">Confirmed</option>
+							<option value="Done" th:selected="${selectedStatus == 'Done'}">Done</option>
+							<option value="Cancelled" th:selected="${selectedStatus == 'Cancelled'}">Cancelled</option>
+							<option value="Missed" th:selected="${selectedStatus == 'Missed'}">Missed</option>
+							<option value="No Show" th:selected="${selectedStatus == 'No Show'}">No Show</option>
+						</select>
+					</div>
+					<div class="col-md-2">
+						<label for="filterPeriod" class="form-label">Period</label>
+						<select class="form-select form-select-sm" id="filterPeriod" name="period"
+							th:value="${selectedPeriod}">
+							<option value="">All Time</option>
+							<option value="today" th:selected="${selectedPeriod == 'today'}">Today</option>
+							<option value="week" th:selected="${selectedPeriod == 'week'}">This Week</option>
+							<option value="month" th:selected="${selectedPeriod == 'month'}">This Month</option>
+						</select>
+					</div>
+					<div class="col-md-2">
+						<label for="sortOrder" class="form-label">Sort By</label>
+						<select class="form-select form-select-sm" id="sortOrder" name="sort"
+							th:value="${selectedSort}">
+							<option value="newest" th:selected="${selectedSort == 'newest'}">Newest First</option>
+							<option value="oldest" th:selected="${selectedSort == 'oldest'}">Oldest First</option>
+						</select>
+					</div>
+					<div class="col-md-3">
+						<label for="searchTerm" class="form-label">Search Own Appts</label>
+						<input type="text" class="form-control form-control-sm" id="searchTerm" name="search"
+							placeholder="Patient name, reason..." th:value="${searchTerm}">
+					</div>
+					<div class="col-md-2">
+						<button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-funnel-fill"></i>
+							Apply</button>
+					</div>
+				</form>
+			</div>
+		</div>
 
-    <h4 class="mb-3">Your Appointments</h4>
-    <div class="table-responsive mb-5">
-        <table class="table table-hover table-bordered table-sm align-middle">
-            <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>Patient Name</th>
-                    <th>Date & Time</th>
-                    <th>Reason</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="appointment : ${appointments}" th:classappend="${appointment.status == 'Cancelled' || appointment.status == 'Missed' || appointment.status == 'No Show' ? 'table-light text-muted' : ''}">
-                    <td th:text="${appointment.appointmentId}"></td>
-                    <td>
-                        <span th:text="${appointment.patient.firstName + ' ' + appointment.patient.lastName}"></span>
-                        <button type="button" class="btn btn-outline-secondary btn-sm ms-2 view-patient-history-btn"
-                                th:attr="data-patient-id=${appointment.patient.patientId}, data-patient-name=${appointment.patient.firstName + ' ' + appointment.patient.lastName}"
-                                title="View Full History for this Patient">
-                            <i class="bi bi-person-lines-fill"></i> History
-                        </button>
-                    </td>
-                    <td th:text="${#temporals.format(appointment.appointmentDate, 'MMM dd, yy HH:mm')}"></td>
-                    <td th:text="${appointment.reason}"></td>
-                    <td>
-                        <span th:classappend="${appointment.status == 'Pending' ? 'bg-warning text-dark' :
+		<h4 class="mb-3">Your Appointments</h4>
+		<div class="table-responsive mb-5">
+			<table class="table table-hover table-bordered table-sm align-middle">
+				<thead class="table-light">
+					<tr>
+						<th>ID</th>
+						<th>Patient Name</th>
+						<th>Date & Time</th>
+						<th>Reason</th>
+						<th>Status</th>
+						<th>Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:each="appointment : ${appointments}"
+						th:classappend="${appointment.status == 'Cancelled' || appointment.status == 'Missed' || appointment.status == 'No Show' ? 'table-light text-muted' : ''}">
+						<td th:text="${appointment.appointmentId}"></td>
+						<td>
+							<span
+								th:text="${appointment.patient.firstName + ' ' + appointment.patient.lastName}"></span>
+							<button type="button" class="btn btn-outline-secondary btn-sm ms-2 view-patient-history-btn"
+								th:attr="data-patient-id=${appointment.patient.patientId}, data-patient-name=${appointment.patient.firstName + ' ' + appointment.patient.lastName}"
+								title="View Full History for this Patient">
+								<i class="bi bi-person-lines-fill"></i> History
+							</button>
+						</td>
+						<td th:text="${#temporals.format(appointment.appointmentDate, 'MMM dd, yy HH:mm')}"></td>
+						<td th:text="${appointment.reason}"></td>
+						<td>
+							<span th:classappend="${appointment.status == 'Pending' ? 'bg-warning text-dark' :
                                                appointment.status == 'Confirmed' ? 'bg-primary' :
                                                appointment.status == 'Done' ? 'bg-success' :
                                                appointment.status == 'Cancelled' ? 'bg-danger' :
                                                appointment.status == 'Missed' ? 'bg-secondary' :
                                                appointment.status == 'No Show' ? 'bg-info text-dark' : 'bg-secondary'}"
-                              class="badge rounded-pill"
-                              th:text="${appointment.status}">
-                        </span>
-                    </td>
-                    <td>
-                        <div class="btn-group btn-group-sm" role="group">
-                            <button th:if="${appointment.status == 'Pending'}"
-                                    class="btn btn-outline-success action-button"
-                                    th:attr="data-formaction=@{'/doctor/appointments/' + ${appointment.appointmentId} + '/confirm'},
+								class="badge rounded-pill" th:text="${appointment.status}">
+							</span>
+						</td>
+						<td>
+							<div class="btn-group btn-group-sm" role="group">
+								<button th:if="${appointment.status == 'Pending'}"
+									class="btn btn-outline-success action-button" th:attr="data-formaction=@{'/doctor/appointments/' + ${appointment.appointmentId} + '/confirm'},
                                              data-appointment-id=${appointment.appointmentId},
                                              data-confirm-message='Confirm this appointment?'">
-                                <i class="bi bi-check-lg"></i> Confirm
-                            </button>
+									<i class="bi bi-check-lg"></i> Confirm
+								</button>
 
-                            <button th:if="${appointment.status == 'Confirmed'}"
-                                    class="btn btn-outline-primary action-button"
-                                    th:attr="data-formaction=@{'/doctor/appointments/' + ${appointment.appointmentId} + '/done'},
+								<button th:if="${appointment.status == 'Confirmed'}"
+									class="btn btn-outline-primary action-button" th:attr="data-formaction=@{'/doctor/appointments/' + ${appointment.appointmentId} + '/done'},
                                              data-appointment-id=${appointment.appointmentId},
                                              data-confirm-message='Mark as Done?'">
-                                <i class="bi bi-check2-circle"></i> Done
-                            </button>
+									<i class="bi bi-check2-circle"></i> Done
+								</button>
 
-                            <button th:if="${appointment.status == 'Confirmed' and #temporals.createNow().isAfter(appointment.appointmentDate)}"
-                                    class="btn btn-outline-warning action-button"
-                                    th:attr="data-formaction=@{'/doctor/appointments/' + ${appointment.appointmentId} + '/no-show'},
+								<button
+									th:if="${appointment.status == 'Confirmed' and #temporals.createNow().isAfter(appointment.appointmentDate)}"
+									class="btn btn-outline-warning action-button" th:attr="data-formaction=@{'/doctor/appointments/' + ${appointment.appointmentId} + '/no-show'},
                                              data-appointment-id=${appointment.appointmentId},
                                              data-confirm-message='Mark as No Show?'">
-                                <i class="bi bi-person-x"></i> No Show
-                            </button>
+									<i class="bi bi-person-x"></i> No Show
+								</button>
 
-                            <button type="button" class="btn btn-outline-info btn-sm action-button" data-bs-toggle="modal"
-                                    th:data-bs-target="'#findingsReferralModal-' + ${appointment.appointmentId}"
-                                    th:if="${appointment.status == 'Confirmed'}"
-                                    th:attr="data-appointment-id=${appointment.appointmentId}, 
+								<button type="button" class="btn btn-outline-info btn-sm action-button"
+									data-bs-toggle="modal"
+									th:data-bs-target="'#findingsReferralModal-' + ${appointment.appointmentId}"
+									th:if="${appointment.status == 'Confirmed'}" th:attr="data-appointment-id=${appointment.appointmentId}, 
                                              data-patient-name=${appointment.patient.firstName + ' ' + appointment.patient.lastName},
                                              data-appointment-date=${#temporals.format(appointment.appointmentDate, 'EEEE, dd MMMM, HH:mm')},
                                              data-appointment-reason=${appointment.reason},
                                              data-existing-findings=${appointment.doctorFindings},
                                              data-existing-referral-notes=${appointment.doctorReferralNotes}"
-                                    title="Add Findings & Create Referral">
-                                <i class="bi bi-file-earmark-medical"></i> Findings/Referral
-                            </button>
-                            
-                            <div th:if="${appointment.internalReferralStatus != null && 
+									title="Add Findings & Create Referral">
+									<i class="bi bi-file-earmark-medical"></i> Findings/Referral
+								</button>
+
+								<div th:if="${appointment.internalReferralStatus != null && 
                  (appointment.internalReferralStatus == 'REFERRAL_CREATED (EXTERNAL)' || 
                   #strings.equals(appointment.internalReferralStatus, 'EXTERNAL_LETTER_GENERATED') or 
-                  #strings.equals(appointment.internalReferralStatus, 'EXTERNAL_LETTER_SENT'))}" 
-         class="btn-group btn-group-sm mt-1">
-        
-        <a th:if="${appointment.linkedExternalReferralId != null}" 
-           th:href="@{'/doctor/referral/' + ${appointment.linkedExternalReferralId} + '/letter/download'}" 
-           class="btn btn-outline-secondary btn-sm" title="Download Referral Letter">
-           <i class="bi bi-download"></i> Letter
-        </a>
-        <button th:if="${appointment.linkedExternalReferralId != null}" type="button" 
-                class="btn btn-outline-info btn-sm email-referral-letter-btn"
-                th:attr="data-referral-id=${appointment.linkedExternalReferralId}, 
+                  #strings.equals(appointment.internalReferralStatus, 'EXTERNAL_LETTER_SENT'))}"
+									class="btn-group btn-group-sm mt-1">
+
+									<a th:if="${appointment.primaryExternalReferralId != null}" th:href="@{'/doctor/referral/' + ${appointment.primaryExternalReferralId} + '/letter/download'}"
+										class="btn btn-outline-secondary btn-sm" title="Download Referral Letter">
+										<i class="bi bi-download"></i> Letter
+									</a>
+									<button th:if="${appointment.primaryExternalReferralId != null}" type="button"
+										class="btn btn-outline-info btn-sm email-referral-letter-btn" th:attr="data-referral-id=${appointment.primaryExternalReferralId}, 
                          data-patient-email=${appointment.patient?.email}, 
                          data-patient-name=${appointment.patient?.firstName + ' ' + appointment.patient?.lastName}"
-                title="Email Referral Letter">
-            <i class="bi bi-envelope"></i> Email
-        </button>
-    </div>
-                        </div>
+										title="Email Referral Letter">
+										<i class="bi bi-envelope"></i> Email
+									</button>
+								</div>                               
+							</div>
 
-                        <form style="display:none;" method="post" th:id="'actionForm-' + ${appointment.appointmentId}">
-                           <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
-                        </form>
+							<form style="display:none;" method="post"
+								th:id="'actionForm-' + ${appointment.appointmentId}">
+								<input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
+							</form>
 
-                        <!-- Updated Findings/Referral Modal -->
-                        <div class="modal fade" th:id="'findingsReferralModal-' + ${appointment.appointmentId}" tabindex="-1"
-                             th:aria-labelledby="'findingsReferralModalLabel-' + ${appointment.appointmentId}" aria-hidden="true">
-                            <div class="modal-dialog modal-xl modal-dialog-scrollable">
-                                <div class="modal-content">
-                                    <form th:action="@{'/doctor/appointments/' + ${appointment.appointmentId} + '/findings'}" method="post" class="needs-validation" novalidate>
-                                        <input type="hidden" th:name="${_csrf?.parameterName}" th:value="${_csrf?.token}" />
-                                        <meta name="_csrf" th:content="${_csrf?.token}"/>
-                                        <meta name="_csrf_parameter" th:content="${_csrf?.parameterName}"/>
+							<!-- Updated Findings/Referral Modal -->
+							<div class="modal fade" th:id="'findingsReferralModal-' + ${appointment.appointmentId}"
+								tabindex="-1"
+								th:aria-labelledby="'findingsReferralModalLabel-' + ${appointment.appointmentId}"
+								aria-hidden="true">
+								<div class="modal-dialog modal-xl modal-dialog-scrollable">
+									<div class="modal-content">
+										<form
+											th:action="@{'/doctor/appointments/' + ${appointment.appointmentId} + '/findings'}"
+											method="post" class="needs-validation" novalidate>
+											<input type="hidden" th:name="${_csrf?.parameterName}"
+												th:value="${_csrf?.token}" />
+											<meta name="_csrf" th:content="${_csrf?.token}" />
+											<meta name="_csrf_parameter" th:content="${_csrf?.parameterName}" />
 
-                                        <div class="modal-header">
-                                            <h5 class="modal-title" th:id="'findingsReferralModalLabel-' + ${appointment.appointmentId}">
-                                                Consultation Findings & Referral - Appt. ID: <span th:text="${appointment.appointmentId}"></span>
-                                            </h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                        </div>
-                                        <div class="modal-body findings-modal-body">
-                                            <div class="row mb-3">
-                                                <div class="col-md-6">
-                                                    <p class="mb-1"><strong>Patient:</strong> <span class="patient-name-modal"></span></p>
-                                                    <p class="mb-0"><strong>Appointment:</strong> <span class="appointment-date-modal"></span></p>
-                                                </div>
-                                                <div class="col-md-6">
-                                                    <p class="mb-1"><strong>Reason:</strong> <span class="appointment-reason-modal"></span></p>
-                                                </div>
-                                            </div>
-                                            <hr/>
+											<div class="modal-header">
+												<h5 class="modal-title"
+													th:id="'findingsReferralModalLabel-' + ${appointment.appointmentId}">
+													Consultation Findings & Referral - Appt. ID: <span
+														th:text="${appointment.appointmentId}"></span>
+												</h5>
+												<button type="button" class="btn-close" data-bs-dismiss="modal"
+													aria-label="Close"></button>
+											</div>
+											<div class="modal-body findings-modal-body">
+												<div class="row mb-3">
+													<div class="col-md-6">
+														<p class="mb-1"><strong>Patient:</strong> <span
+																class="patient-name-modal"></span></p>
+														<p class="mb-0"><strong>Appointment:</strong> <span
+																class="appointment-date-modal"></span></p>
+													</div>
+													<div class="col-md-6">
+														<p class="mb-1"><strong>Reason:</strong> <span
+																class="appointment-reason-modal"></span></p>
+													</div>
+												</div>
+												<hr />
 
-                                            <div class="mb-3">
-                                                <label th:for="'findings-text-' + ${appointment.appointmentId}" class="form-label fw-bold">1. Consultation Findings/Notes:<span class="text-danger">*</span></label>
-                                                <textarea class="form-control existing-findings-text" th:id="'findings-text-' + ${appointment.appointmentId}" name="findings" rows="6" required placeholder="Enter your clinical findings, assessment, and plan for this consultation..."></textarea>
-                                                <div class="invalid-feedback">Findings are required.</div>
-                                            </div>
-                                            <hr/>
+												<div class="mb-3">
+													<label th:for="'findings-text-' + ${appointment.appointmentId}"
+														class="form-label fw-bold">1. Consultation Findings/Notes:<span
+															class="text-danger">*</span></label>
+													<textarea class="form-control existing-findings-text"
+														th:id="'findings-text-' + ${appointment.appointmentId}"
+														name="findings" rows="6" required
+														placeholder="Enter your clinical findings, assessment, and plan for this consultation..."></textarea>
+													<div class="invalid-feedback">Findings are required.</div>
+												</div>
+												<hr />
 
-                                            <h6 class="fw-bold mb-3">2. Create Referral (Optional)</h6>
-                                            <div class="mb-3">
-                                                <label th:for="'referralTypeSelect-' + ${appointment.appointmentId}" class="form-label">Referral Type:</label>
-                                                <select class="form-select referral-type-select" name="referralType" th:id="'referralTypeSelect-' + ${appointment.appointmentId}" th:attr="data-appointment-id=${appointment.appointmentId}">
-                                                    <option value="">-- No Referral --</option>
-                                                    <option value="INTERNAL_TO_SERVICE">Refer to Service (Our Clinic)</option>
-                                                    <option value="INTERNAL_TO_DOCTOR">Refer to Doctor (Our Clinic)</option>
-                                                    <option value="EXTERNAL">Refer to External Doctor/Facility</option>
-                                                </select>
-                                            </div>
+												<h6 class="fw-bold mb-3">2. Create Referral (Optional)</h6>
+												<div class="mb-3">
+													<label th:for="'referralTypeSelect-' + ${appointment.appointmentId}"
+														class="form-label">Referral Type:</label>
+													<select class="form-select referral-type-select" name="referralType"
+														th:id="'referralTypeSelect-' + ${appointment.appointmentId}"
+														th:attr="data-appointment-id=${appointment.appointmentId}">
+														<option value="">-- No Referral --</option>
+														<option value="INTERNAL_TO_SERVICE">Refer to Service (Our
+															Clinic)</option>
+														<option value="INTERNAL_TO_DOCTOR">Refer to Doctor (Our Clinic)
+														</option>
+														<option value="EXTERNAL">Refer to External Doctor/Facility
+														</option>
+													</select>
+												</div>
 
-                                            <div class="referral-fields-container">
-                                                <div class="referral-fields referral-internal-service-fields" th:id="'internalServiceFields-' + ${appointment.appointmentId}" style="display: none;">
-                                                    <h6 class="text-muted">Internal Service Referral Details</h6>
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Select Service(s) to Recommend:<span class="text-danger">*</span></label>
-                                                        <div class="border p-2 rounded service-checkbox-container" style="max-height: 150px; overflow-y: auto;">
-                                                            <div th:each="serviceOpt : ${allClinicServices}" class="form-check">
-                                                                <input class="form-check-input recommended-service-checkbox" type="checkbox" name="recommendedServiceIds" th:value="${serviceOpt.id}" th:id="'recService-' + ${appointment.appointmentId} + '-' + ${serviceOpt.id}">
-                                                                <label class="form-check-label" th:for="'recService-' + ${appointment.appointmentId} + '-' + ${serviceOpt.id}"
-                                                                       th:text="${serviceOpt.name + (serviceOpt.priceserviceFee != null ? ' (₱' + #numbers.formatDecimal(serviceOpt.priceserviceFee, 1, 'COMMA', 2, 'POINT') + ')' : '')}"></label>
-                                                            </div>
-                                                            <div th:if="${#lists.isEmpty(allClinicServices)}" class="text-muted small">No services configured in the system.</div>
-                                                        </div>
-                                                        <div class="invalid-feedback service-selection-error" style="display: none;">
-                                                            <i class="bi bi-exclamation-circle-fill"></i> Please select at least one service.
-                                                        </div>
-                                                    </div>
-                                                </div>
+												<div class="referral-fields-container">
+													<div class="referral-fields referral-internal-service-fields"
+														th:id="'internalServiceFields-' + ${appointment.appointmentId}"
+														style="display: none;">
+														<h6 class="text-muted">Internal Service Referral Details</h6>
+														<div class="mb-3">
+															<label class="form-label">Select Service(s) to
+																Recommend:<span class="text-danger">*</span></label>
+															<div class="border p-2 rounded service-checkbox-container"
+																style="max-height: 150px; overflow-y: auto;">
+																<div th:each="serviceOpt : ${allClinicServices}"
+																	class="form-check">
+																	<input
+																		class="form-check-input recommended-service-checkbox"
+																		type="checkbox" name="recommendedServiceIds"
+																		th:value="${serviceOpt.id}"
+																		th:id="'recService-' + ${appointment.appointmentId} + '-' + ${serviceOpt.id}">
+																	<label class="form-check-label"
+																		th:for="'recService-' + ${appointment.appointmentId} + '-' + ${serviceOpt.id}"
+																		th:text="${serviceOpt.name + (serviceOpt.priceserviceFee != null ? ' (₱' + #numbers.formatDecimal(serviceOpt.priceserviceFee, 1, 'COMMA', 2, 'POINT') + ')' : '')}"></label>
+																</div>
+																<div th:if="${#lists.isEmpty(allClinicServices)}"
+																	class="text-muted small">No services configured in
+																	the system.</div>
+															</div>
+															<div class="invalid-feedback service-selection-error"
+																style="display: none;">
+																<i class="bi bi-exclamation-circle-fill"></i> Please
+																select at least one service.
+															</div>
+														</div>
+													</div>
 
-                                                <div class="referral-fields referral-internal-doctor-fields" th:id="'internalDoctorFields-' + ${appointment.appointmentId}" style="display: none;">
-                                                    <h6 class="text-muted">Internal Doctor Referral Details</h6>
-                                                    <div class="mb-3">
-                                                        <label th:for="'referredToInternalDoctorId-' + ${appointment.appointmentId}" class="form-label">Refer to Doctor (Our Clinic):<span class="text-danger">*</span></label>
-                                                        <select class="form-select referred-internal-doctor-select" name="referredToInternalDoctorId" th:id="'referredToInternalDoctorId-' + ${appointment.appointmentId}">
-                                                            <option value="">-- Select Doctor --</option>
-                                                            <option th:each="doc : ${otherDoctorsInClinic}" th:value="${doc.doctorId}"
-                                                                    th:text="${doc.firstName + ' ' + doc.lastName + ' (' + doc.specialization + ')'}"></option>
-                                                        </select>
-                                                        <div class="invalid-feedback">Please select a doctor to refer to.</div>
-                                                    </div>
-                                                </div>
+													<div class="referral-fields referral-internal-doctor-fields"
+														th:id="'internalDoctorFields-' + ${appointment.appointmentId}"
+														style="display: none;">
+														<h6 class="text-muted">Internal Doctor Referral Details</h6>
+														<div class="mb-3">
+															<label
+																th:for="'referredToInternalDoctorId-' + ${appointment.appointmentId}"
+																class="form-label">Refer to Doctor (Our Clinic):<span
+																	class="text-danger">*</span></label>
+															<select class="form-select referred-internal-doctor-select"
+																name="referredToInternalDoctorId"
+																th:id="'referredToInternalDoctorId-' + ${appointment.appointmentId}">
+																<option value="">-- Select Doctor --</option>
+																<option th:each="doc : ${otherDoctorsInClinic}"
+																	th:value="${doc.doctorId}"
+																	th:text="${doc.firstName + ' ' + doc.lastName + ' (' + doc.specialization + ')'}">
+																</option>
+															</select>
+															<div class="invalid-feedback">Please select a doctor to
+																refer to.</div>
+														</div>
+													</div>
 
-                                                <div class="referral-fields referral-external-fields" th:id="'externalFields-' + ${appointment.appointmentId}" style="display: none;">
-                                                    <h6 class="text-muted">External Referral Details</h6>
-                                                    <p class="text-muted small">Enter details for the external doctor or facility.</p>
-                                                    <div class="row g-3">
-                                                        <div class="col-md-6 mb-2">
-                                                            <label th:for="'externalDoctorName-' + ${appointment.appointmentId}" class="form-label form-label-sm">External Doctor's Name:<span class="text-danger">*</span></label>
-                                                            <input type="text" class="form-control form-control-sm" name="externalDoctorName" th:id="'externalDoctorName-' + ${appointment.appointmentId}" placeholder="e.g., Dr. Maria Reyes">
-                                                            <div class="invalid-feedback">External doctor's name is required.</div>
-                                                        </div>
-                                                        <div class="col-md-6 mb-2">
-                                                            <label th:for="'externalDoctorSpecialization-' + ${appointment.appointmentId}" class="form-label form-label-sm">Specialization:<span class="text-danger">*</span></label>
-                                                            <input type="text" class="form-control form-control-sm" name="externalDoctorSpecialization" th:id="'externalDoctorSpecialization-' + ${appointment.appointmentId}" placeholder="e.g., Cardiologist">
-                                                            <div class="invalid-feedback">Specialization is required.</div>
-                                                        </div>
-                                                        <div class="col-md-6 mb-2">
-                                                            <label th:for="'externalClinicName-' + ${appointment.appointmentId}" class="form-label form-label-sm">External Clinic/Hospital Name:<span class="text-danger">*</span></label>
-                                                            <input type="text" class="form-control form-control-sm" name="externalClinicName" th:id="'externalClinicName-' + ${appointment.appointmentId}" placeholder="e.g., St. Luke's Medical Center">
-                                                            <div class="invalid-feedback">External clinic name is required.</div>
-                                                        </div>
-                                                        <div class="col-md-6 mb-2">
-                                                            <label th:for="'externalClinicAddress-' + ${appointment.appointmentId}" class="form-label form-label-sm">Clinic Address:</label>
-                                                            <input type="text" class="form-control form-control-sm" name="externalClinicAddress" th:id="'externalClinicAddress-' + ${appointment.appointmentId}">
-                                                        </div>
-                                                        <div class="col-md-6 mb-2">
-                                                            <label th:for="'externalClinicContact-' + ${appointment.appointmentId}" class="form-label form-label-sm">Clinic Contact (Phone/Email):</label>
-                                                            <input type="text" class="form-control form-control-sm" name="externalClinicContact" th:id="'externalClinicContact-' + ${appointment.appointmentId}">
-                                                        </div>
-                                                    </div>
-                                                </div>
+													<div class="referral-fields referral-external-fields"
+														th:id="'externalFields-' + ${appointment.appointmentId}"
+														style="display: none;">
+														<h6 class="text-muted">External Referral Details</h6>
+														<p class="text-muted small">Enter details for the external
+															doctor or facility.</p>
+														<div class="row g-3">
+															<div class="col-md-6 mb-2">
+																<label
+																	th:for="'externalDoctorName-' + ${appointment.appointmentId}"
+																	class="form-label form-label-sm">External Doctor's
+																	Name:<span class="text-danger">*</span></label>
+																<input type="text" class="form-control form-control-sm"
+																	name="externalDoctorName"
+																	th:id="'externalDoctorName-' + ${appointment.appointmentId}"
+																	placeholder="e.g., Dr. Maria Reyes">
+																<div class="invalid-feedback">External doctor's name is
+																	required.</div>
+															</div>
+															<div class="col-md-6 mb-2">
+																<label
+																	th:for="'externalDoctorSpecialization-' + ${appointment.appointmentId}"
+																	class="form-label form-label-sm">Specialization:<span
+																		class="text-danger">*</span></label>
+																<input type="text" class="form-control form-control-sm"
+																	name="externalDoctorSpecialization"
+																	th:id="'externalDoctorSpecialization-' + ${appointment.appointmentId}"
+																	placeholder="e.g., Cardiologist">
+																<div class="invalid-feedback">Specialization is
+																	required.</div>
+															</div>
+															<div class="col-md-6 mb-2">
+																<label
+																	th:for="'externalClinicName-' + ${appointment.appointmentId}"
+																	class="form-label form-label-sm">External
+																	Clinic/Hospital Name:<span
+																		class="text-danger">*</span></label>
+																<input type="text" class="form-control form-control-sm"
+																	name="externalClinicName"
+																	th:id="'externalClinicName-' + ${appointment.appointmentId}"
+																	placeholder="e.g., St. Luke's Medical Center">
+																<div class="invalid-feedback">External clinic name is
+																	required.</div>
+															</div>
+															<div class="col-md-6 mb-2">
+																<label
+																	th:for="'externalClinicAddress-' + ${appointment.appointmentId}"
+																	class="form-label form-label-sm">Clinic
+																	Address:</label>
+																<input type="text" class="form-control form-control-sm"
+																	name="externalClinicAddress"
+																	th:id="'externalClinicAddress-' + ${appointment.appointmentId}">
+															</div>
+															<div class="col-md-6 mb-2">
+																<label
+																	th:for="'externalClinicContact-' + ${appointment.appointmentId}"
+																	class="form-label form-label-sm">Clinic Contact
+																	(Phone/Email):</label>
+																<input type="text" class="form-control form-control-sm"
+																	name="externalClinicContact"
+																	th:id="'externalClinicContact-' + ${appointment.appointmentId}">
+															</div>
+														</div>
+													</div>
 
-                                                <div class="referral-fields referral-common-fields" th:id="'commonReferralFields-' + ${appointment.appointmentId}" style="display: none;">
-                                                    <h6 class="text-muted">Common Referral Information</h6>
-                                                    <div class="mb-3">
-                                                        <label th:for="'reasonForReferral-' + ${appointment.appointmentId}" class="form-label fw-bold">Reason for Referral:<span class="text-danger">*</span></label>
-                                                        <textarea class="form-control reason-for-referral-text" name="reasonForReferral" rows="3" th:id="'reasonForReferral-' + ${appointment.appointmentId}" placeholder="State the primary reason for this referral..."></textarea>
-                                                        <div class="invalid-feedback">Reason for referral is required.</div>
-                                                    </div>
-                                                    <div class="mb-3">
-                                                        <label th:for="'clinicalSummaryForReferral-' + ${appointment.appointmentId}" class="form-label fw-bold">Clinical Summary for Referral:</label>
-                                                        <textarea class="form-control clinical-summary-referral-text" name="clinicalSummaryForReferral" rows="4" th:id="'clinicalSummaryForReferral-' + ${appointment.appointmentId}" placeholder="Provide a brief clinical summary, relevant history, and key findings for this referral. This can be adapted from the main consultation findings."></textarea>
-                                                        <small class="form-text text-muted">This summary will be part of the referral communication/letter.</small>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            
-                                            <div class="form-check my-3">
-                                                <input class="form-check-input" type="checkbox" name="alertStaffForBooking" value="true" th:id="'alertStaffForBooking-' + ${appointment.appointmentId}">
-                                                <label class="form-check-label" th:for="'alertStaffForBooking-' + ${appointment.appointmentId}">
-                                                    (Legacy) Alert Staff for Service Booking Follow-Up
-                                                </label>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                            <button type="submit" class="btn btn-primary">Save Findings & Referral</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                        
-                   </td>
-                </tr>
-                <tr th:if="${appointments == null or appointments.empty}">
-                    <td colspan="6" class="text-center py-4 text-muted">
-                        <i class="bi bi-info-circle fs-3 d-block mb-2"></i>
-                        No appointments match your current filters.
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
+													<div class="referral-fields referral-common-fields"
+														th:id="'commonReferralFields-' + ${appointment.appointmentId}"
+														style="display: none;">
+														<h6 class="text-muted">Common Referral Information</h6>
+														<div class="mb-3">
+															<label
+																th:for="'reasonForReferral-' + ${appointment.appointmentId}"
+																class="form-label fw-bold">Reason for Referral:<span
+																	class="text-danger">*</span></label>
+															<textarea class="form-control reason-for-referral-text"
+																name="reasonForReferral" rows="3"
+																th:id="'reasonForReferral-' + ${appointment.appointmentId}"
+																placeholder="State the primary reason for this referral..."></textarea>
+															<div class="invalid-feedback">Reason for referral is
+																required.</div>
+														</div>
+														<div class="mb-3">
+															<label
+																th:for="'clinicalSummaryForReferral-' + ${appointment.appointmentId}"
+																class="form-label fw-bold">Clinical Summary for
+																Referral:</label>
+															<textarea
+																class="form-control clinical-summary-referral-text"
+																name="clinicalSummaryForReferral" rows="4"
+																th:id="'clinicalSummaryForReferral-' + ${appointment.appointmentId}"
+																placeholder="Provide a brief clinical summary, relevant history, and key findings for this referral. This can be adapted from the main consultation findings."></textarea>
+															<small class="form-text text-muted">This summary will be
+																part of the referral communication/letter.</small>
+														</div>
+													</div>
+												</div>
 
-    <div class="modal fade" id="patientHistoryModal" tabindex="-1" aria-labelledby="patientHistoryModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="patientHistoryModalLabel">Patient Clinical History</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body" id="patientHistoryModalBody">
-                    <div class="text-center">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="visually-hidden">Loading...</span>
-                        </div>
-                        <p class="mt-2">Loading history...</p>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                </div>
-            </div>
-        </div>
-    </div>
+												<div class="form-check my-3">
+													<input class="form-check-input" type="checkbox"
+														name="alertStaffForBooking" value="true"
+														th:id="'alertStaffForBooking-' + ${appointment.appointmentId}">
+													<label class="form-check-label"
+														th:for="'alertStaffForBooking-' + ${appointment.appointmentId}">
+														(Legacy) Alert Staff for Service Booking Follow-Up
+													</label>
+												</div>
+											</div>
+											<div class="modal-footer">
+												<button type="button" class="btn btn-secondary"
+													data-bs-dismiss="modal">Cancel</button>
+												<button type="submit" class="btn btn-primary">Save Findings &
+													Referral</button>
+											</div>
+										</form>
+									</div>
+								</div>
+							</div>
 
-</div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script th:src="@{/js/doctor-dashboard.js}"></script>
+						</td>
+					</tr>
+					<tr th:if="${appointments == null or appointments.empty}">
+						<td colspan="6" class="text-center py-4 text-muted">
+							<i class="bi bi-info-circle fs-3 d-block mb-2"></i>
+							No appointments match your current filters.
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<div class="modal fade" id="patientHistoryModal" tabindex="-1" aria-labelledby="patientHistoryModalLabel"
+			aria-hidden="true">
+			<div class="modal-dialog modal-xl modal-dialog-scrollable">
+				<div class="modal-content">
+					<div class="modal-header">
+						<h5 class="modal-title" id="patientHistoryModalLabel">Patient Clinical History</h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+					</div>
+					<div class="modal-body" id="patientHistoryModalBody">
+						<div class="text-center">
+							<div class="spinner-border text-primary" role="status">
+								<span class="visually-hidden">Loading...</span>
+							</div>
+							<p class="mt-2">Loading history...</p>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+	</div>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+	<script th:src="@{/js/doctor-dashboard.js}"></script>
 
 </body>
+
 </html>

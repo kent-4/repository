@@ -1,6 +1,8 @@
+// Path: Appointement-system/src/main/java/com/clinic/appointment_system/service/ReferralService.java
 package com.clinic.appointment_system.service;
 
 import com.clinic.appointment_system.dto.AdminDoctorReferralDTO;
+import com.clinic.appointment_system.dto.AdminServiceReferralDTO; // ++ Add this import ++
 import com.clinic.appointment_system.model.*;
 import com.clinic.appointment_system.repository.AppointmentRepository;
 import com.clinic.appointment_system.repository.DoctorRepository;
@@ -135,41 +137,29 @@ public class ReferralService {
         Referral referral = getReferralById(referralId); // Uses the enhanced getReferralById
 
         if (referral.getStatus() != ReferralStatus.PENDING_PATIENT_BOOKING) {
-            // Log a warning or decide if re-linking is allowed. For now, strict.
             System.err.println("Attempt to link booking to a referral (ID: " + referralId + ") not in PENDING_PATIENT_BOOKING status. Current status: " + referral.getStatus());
-            return referral; // Or throw new IllegalStateException("Referral is not pending patient booking.");
+            return referral;
         }
 
         boolean linked = false;
         if (consultationAppointment != null && referral.getReferralType() == ReferralType.INTERNAL_TO_DOCTOR) {
-            // Optional: Stricter check if booked doctor matches referred doctor
             if (referral.getReferredToInternalDoctor() != null &&
                 !referral.getReferredToInternalDoctor().getDoctorId().equals(consultationAppointment.getDoctor().getDoctorId())) {
             	System.err.println("Error linking referral: Booked doctor (ID: " + consultationAppointment.getDoctor().getDoctorId() +
                         ") does not match the referred doctor (ID: " + referral.getReferredToInternalDoctor().getDoctorId() +
                         ") for referral ID " + referralId + ".");
-     // Option A: Throw an exception that the controller can catch
-     throw new IllegalStateException("The booked doctor does not match the doctor specified in the referral. The referral cannot be linked to this appointment.");
-     // Option B: Simply don't link and don't change status (less explicit to the user unless controller handles it)
-     // linked = false; // Ensure 'linked' remains false or isn't set to true
-     // --- END MODIFICATION ---
+                 throw new IllegalStateException("The booked doctor does not match the doctor specified in the referral. The referral cannot be linked to this appointment.");
             }
             referral.setBookedConsultationAppointment(consultationAppointment);
             linked = true;
         } else if (serviceAppointment != null && referral.getReferralType() == ReferralType.INTERNAL_TO_SERVICE) {
-            // Optional: Stricter check if booked services match referred services
-            // This is complex because it's a list. For simplicity, we assume if they book *any* service
-            // after a service referral, and the frontend passes this referral ID, it's fulfilling it.
             referral.setBookedServiceAppointment(serviceAppointment);
             linked = true;
         } else if (consultationAppointment == null && serviceAppointment == null) {
              throw new IllegalArgumentException("At least one type of booked appointment (consultation or service) must be provided to link to referral ID: " + referralId);
         } else {
-            // This case means the booked appointment type doesn't match the referral type.
-            // Example: Referral was for a Doctor, but a ServiceAppointment was passed.
             System.err.println("Warning: Mismatch between referral type (" + referral.getReferralType() + 
                                ") and provided booked appointment type for referral ID: " + referralId + ". Not linking.");
-            // Not throwing an error, just logging and not linking. Or you could throw.
             return referral; 
         }
         
@@ -186,34 +176,39 @@ public class ReferralService {
             throw new IllegalArgumentException("Referral letters can only be marked as sent for EXTERNAL referrals. ID: " + referralId);
         }
         referral.setReferralLetterSentViaEmail(true);
-        // Consider if status should change, e.g., EXTERNAL_LETTER_SENT or keep it based on booking if any
-        // For now, let's assume this is an independent action.
         return referralRepository.save(referral);
     }
     
     public List<AdminDoctorReferralDTO> getAllDoctorReferralsForAdmin() {
         List<ReferralType> doctorReferralTypes = Arrays.asList(ReferralType.INTERNAL_TO_DOCTOR, ReferralType.EXTERNAL);
-        // Assuming you want to see all statuses, or you can filter by specific statuses
         List<Referral> referrals = referralRepository.findAll().stream()
                 .filter(r -> doctorReferralTypes.contains(r.getReferralType()))
-                .sorted(Comparator.comparing(Referral::getReferralDate).reversed()) // Example sort
+                .sorted(Comparator.comparing(Referral::getReferralDate).reversed()) 
                 .collect(Collectors.toList());
         return referrals.stream().map(AdminDoctorReferralDTO::new).collect(Collectors.toList());
     }
 
+    // ++ New method to fetch service referrals for admin ++
+    public List<AdminServiceReferralDTO> getAllServiceReferralsForAdmin() {
+        // You might want to filter by status here as well, e.g., only "PENDING_PATIENT_BOOKING" 
+        // or "PENDING_ADMIN_ACTION" if you add such a status.
+        // For now, fetching all INTERNAL_TO_SERVICE referrals and sorting by date.
+        List<Referral> referrals = referralRepository.findByReferralType(ReferralType.INTERNAL_TO_SERVICE);
+
+        return referrals.stream()
+                .sorted(Comparator.comparing(Referral::getReferralDate, Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(AdminServiceReferralDTO::new)
+                .collect(Collectors.toList());
+    }
+    // ++ End of new method ++
+
+
     @Transactional
     public Referral updateReferralStatusByAdmin(Long referralId, ReferralStatus newStatus, String adminNotes) {
-        Referral referral = getReferralById(referralId); // Uses existing method
-        // Add any specific logic for admin updates if needed, e.g. logging who made the change
+        Referral referral = getReferralById(referralId); 
         referral.setStatus(newStatus);
-        // Potentially add an admin notes field to Referral entity if you want to track 'adminNotes'
-        // referral.setAdminNotes(adminNotes); 
+        referral.setAdminNotes(adminNotes); // Make sure Referral entity has setAdminNotes
         referralRepository.save(referral);
-        
-        // TODO: Optionally send notifications based on status change
-        // For example, if admin marks as "PATIENT_CONTACTED_FOR_EXTERNAL_REFERRAL"
-        // or "EXTERNAL_BOOKING_ASSISTANCE_PROVIDED"
-
         return referral;
     }
 }

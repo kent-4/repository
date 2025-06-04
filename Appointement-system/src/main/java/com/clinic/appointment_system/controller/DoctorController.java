@@ -280,7 +280,7 @@ public class DoctorController {
             @RequestParam(name = "alertStaffForBooking", required = false, defaultValue = "false") boolean alertStaffForBooking, // Role might diminish with new Referral entity
             Authentication authentication,
             RedirectAttributes redirectAttributes) {
-        
+
         try {
             String email = authentication.getName();
             Doctor currentDoctor = doctorService.findDoctorByEmail(email);
@@ -303,7 +303,7 @@ public class DoctorController {
                 redirectAttributes.addFlashAttribute("errorMessage", "Findings and referrals can only be processed for 'Confirmed' appointments. Current status: " + appointment.getStatus());
                 return "redirect:/doctor/dashboard";
             }
-            
+
             // 1. Update basic findings on the Appointment entity
             appointment.setDoctorFindings(findings);
             // Handle legacy doctorReferralNotes vs new reasonForReferral
@@ -317,12 +317,12 @@ public class DoctorController {
             // 2. Process new structured Referral if referralType is provided
             if (referralTypeStr != null && !referralTypeStr.isBlank()) {
                 ReferralType referralType = ReferralType.valueOf(referralTypeStr.toUpperCase());
-                
+
                 String summaryForReferral = (clinicalSummaryForReferral != null && !clinicalSummaryForReferral.isBlank())
                                             ? clinicalSummaryForReferral
                                             : findings; // Fallback to general findings if specific summary isn't given
 
-                referralService.createReferral(
+                Referral createdReferral = referralService.createReferral( // Store the created referral
                         appointmentId,
                         appointment.getPatient().getPatientId(),
                         currentDoctor.getDoctorId(),
@@ -337,16 +337,21 @@ public class DoctorController {
                         reasonForReferral, // This is the main reason for the referral itself
                         summaryForReferral  // This is the clinical background
                 );
-                
+
                 appointment.setInternalReferralStatus("REFERRAL_CREATED (" + referralType.toString().replace("_", " ") + ")"); // More descriptive
                 appointment.setServiceRecommendationTimestamp(LocalDateTime.now()); // Update timestamp for any referral/recommendation
                 appointment.setRequiresServiceBookingFollowUp(false); // The new Referral entity will manage its own workflow
-                
+
+                if (referralType == ReferralType.EXTERNAL && createdReferral != null) { 
+                    appointment.setPrimaryExternalReferralId(createdReferral.getReferralId()); // Set the new field
+                }
+
+
                 // Clear old recommendedServices if new referral system is used
                 if (referralType == ReferralType.INTERNAL_TO_SERVICE) {
                     // The services are now on the Referral.referredToServices.
                     // We might want to clear appointment.recommendedServices to avoid duplication/confusion.
-                    appointment.getRecommendedServices().clear(); 
+                    appointment.getRecommendedServices().clear();
                 }
 
                 redirectAttributes.addFlashAttribute("successMessage", "Findings saved and Referral created successfully for appointment ID " + appointmentId + ".");
@@ -367,8 +372,8 @@ public class DoctorController {
                 // 4. Just findings were saved, no referral or service recommendation
                 redirectAttributes.addFlashAttribute("successMessage", "Findings saved successfully for appointment ID " + appointmentId + ".");
             }
-            
-            // 5. Save the originating appointment with any updates (findings, legacy referral fields, new referral status)
+
+            // 5. Save the originating appointment with any updates (findings, legacy referral fields, new referral status, primaryExternalReferralId)
             appointmentService.saveAppointment(appointment);
 
         } catch (IllegalArgumentException | IllegalStateException | EntityNotFoundException e) {
@@ -377,7 +382,7 @@ public class DoctorController {
             redirectAttributes.addFlashAttribute("errorMessage", "Authorization error: " + e.getMessage());
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "An unexpected error occurred: " + e.getClass().getSimpleName() + " - " + e.getMessage());
-            e.printStackTrace(); 
+            e.printStackTrace();
         }
         return "redirect:/doctor/dashboard";
     }

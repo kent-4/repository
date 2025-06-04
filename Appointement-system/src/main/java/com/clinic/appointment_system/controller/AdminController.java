@@ -1,11 +1,12 @@
 package com.clinic.appointment_system.controller;
 
-// --- Existing Imports ---
 import com.clinic.appointment_system.dto.ServiceAppointmentDTO; // Keep
 import com.clinic.appointment_system.model.Appointment;
 import com.clinic.appointment_system.model.Doctor;
 import com.clinic.appointment_system.model.Patient;
+import com.clinic.appointment_system.model.Referral; // Added
 import com.clinic.appointment_system.model.ReferralStatus;
+import com.clinic.appointment_system.model.ReferralType; // Added
 import com.clinic.appointment_system.model.Service;
 import com.clinic.appointment_system.model.ServiceAppointment;
 import com.clinic.appointment_system.model.Staff;
@@ -17,6 +18,7 @@ import com.clinic.appointment_system.repository.StaffRepository;
 import com.clinic.appointment_system.service.AdminService;
 import com.clinic.appointment_system.service.AppointmentService;
 import com.clinic.appointment_system.service.EmailService;
+import com.clinic.appointment_system.service.PdfGenerationService; // Added
 import com.clinic.appointment_system.service.ReferralService;
 import com.clinic.appointment_system.service.ServiceAppointmentService;
 import com.clinic.appointment_system.service.ServiceService;
@@ -26,15 +28,22 @@ import com.clinic.appointment_system.dto.AdminAppointmentDTO;
 import com.clinic.appointment_system.dto.AdminDoctorDTO;
 import com.clinic.appointment_system.dto.AdminDoctorReferralDTO;
 import com.clinic.appointment_system.dto.AdminServiceDTO;
+import com.clinic.appointment_system.dto.AdminServiceReferralDTO;
 import com.clinic.appointment_system.dto.AdminStaffDTO;
 import com.clinic.appointment_system.dto.AdminUserDTO;
 import com.clinic.appointment_system.service.UserService; // Need this service
+import com.lowagie.text.DocumentException; // Added
 
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders; // Added
+import org.springframework.http.HttpStatus; // Added
+import org.springframework.http.MediaType; // Added
+import org.springframework.http.ResponseEntity; // Added
+import org.springframework.security.access.AccessDeniedException; // Added
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -46,8 +55,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.IOException; // Added
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -100,6 +111,9 @@ public class AdminController {
     
     @Autowired
     private ReferralService referralService;
+    
+    @Autowired
+    private PdfGenerationService pdfGenerationService;
 
 
     // =============================================
@@ -161,8 +175,8 @@ public class AdminController {
         // Add more stats as needed for initial view...
         
      // ADD THIS: Fetch pending service referrals
-        List<AdminAppointmentDTO> pendingReferrals = adminService.getPendingServiceReferrals();
-        model.addAttribute("pendingReferrals", pendingReferrals);
+        List<AdminServiceReferralDTO> serviceReferralsForAdmin = referralService.getAllServiceReferralsForAdmin();
+        model.addAttribute("serviceReferrals", serviceReferralsForAdmin); // ++ Use this new attribute in Thymeleaf ++
          model.addAttribute("appointmentStatusCount", calculateAppointmentStatusCounts(appointmentEntities)); // Assuming you have this helper
         model.addAttribute("completionRate", calculateCompletionRate(appointmentEntities));
         model.addAttribute("missedAppointmentCount", appointmentEntities.stream().filter(a -> "Missed".equalsIgnoreCase(a.getStatus())).count());
@@ -321,6 +335,95 @@ public class AdminController {
         return "redirect:/admin/dashboard#referrals"; // Ensure this tab anchor exists
     }
     
+    
+
+    // --- New Endpoints for Admin Referral Letter Handling ---
+    @GetMapping("/admin/referral/{referralId}/letter/download")
+    public ResponseEntity<byte[]> adminDownloadReferralLetter(@PathVariable Long referralId, Authentication authentication, RedirectAttributes redirectAttributes) {
+        try {
+            // Ensure the authenticated user is an admin
+            User currentUser = userService.findByEmail(authentication.getName())
+                    .orElseThrow(() -> new AccessDeniedException("Admin user not found."));
+            if (!"ADMIN".equals(currentUser.getRole())) {
+                throw new AccessDeniedException("User is not authorized to perform this action.");
+            }
+
+            Referral referral = referralService.getReferralById(referralId);
+            if (referral == null) {
+                throw new EntityNotFoundException("Referral not found with ID: " + referralId);
+            }
+
+            // Admins can download any external referral letter
+            if (referral.getReferralType() != ReferralType.EXTERNAL) {
+                 throw new IllegalArgumentException("Referral letters can only be generated for EXTERNAL referrals.");
+            }
+
+            byte[] pdfBytes = pdfGenerationService.generateReferralLetterPdf(referral);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            String filename = "Referral_Letter_" + referral.getPatient().getLastName() + "_" + referral.getReferralId() + ".pdf";
+            headers.setContentDispositionFormData("attachment", filename);
+            headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
+            return ResponseEntity.ok().headers(headers).body(pdfBytes);
+
+        } catch (DocumentException | IOException e) {
+            e.printStackTrace();
+            // Consider returning an error response instead of throwing RuntimeException for API-like behavior
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(("Error generating PDF: " + e.getMessage()).getBytes());
+        } catch (EntityNotFoundException | AccessDeniedException | IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage().getBytes());
+        }
+    }
+
+    @PostMapping("/admin/referral/{referralId}/letter/email")
+    public String adminEmailReferralLetter(@PathVariable Long referralId,
+                                      @RequestParam String recipientEmail,
+                                      Authentication authentication,
+                                      RedirectAttributes redirectAttributes) {
+        try {
+            User currentUser = userService.findByEmail(authentication.getName())
+                    .orElseThrow(() -> new AccessDeniedException("Admin user not found."));
+            if (!"ADMIN".equals(currentUser.getRole())) {
+                throw new AccessDeniedException("User is not authorized to perform this action.");
+            }
+
+            Referral referral = referralService.getReferralById(referralId);
+            if (referral == null) {
+                redirectAttributes.addFlashAttribute("errorMessage", "Referral not found.");
+                return "redirect:/admin/dashboard#doctor-referrals";
+            }
+
+            if (referral.getReferralType() != ReferralType.EXTERNAL) {
+                redirectAttributes.addFlashAttribute("errorMessage", "Referral letters can only be emailed for EXTERNAL referrals.");
+                return "redirect:/admin/dashboard#doctor-referrals";
+            }
+
+            byte[] pdfBytes = pdfGenerationService.generateReferralLetterPdf(referral);
+            String filename = "Referral_Letter_" + referral.getPatient().getLastName() + "_" + referral.getReferralId() + ".pdf";
+            
+            String subject = "Medical Referral Letter for " + referral.getPatient().getFirstName() + " " + referral.getPatient().getLastName();
+            String emailBody = "<p>Dear Recipient,</p>" +
+                               "<p>Please find attached the medical referral letter for patient: <strong>" + referral.getPatient().getFirstName() + " " + referral.getPatient().getLastName() + "</strong>.</p>" +
+                               "<p>This referral is from Dr. " + referral.getReferringDoctor().getFirstName() + " " + referral.getReferringDoctor().getLastName() + ".</p>" + // Use referring doctor from the referral
+                               "<p>If you have any questions, please contact our clinic.</p>" +
+                               "<p>Sincerely,<br/>Our Clinic</p>";
+
+            emailService.sendEmailWithAttachment(recipientEmail, subject, emailBody, pdfBytes, filename, "application/pdf");
+            
+            referralService.markReferralLetterSent(referralId); 
+
+            redirectAttributes.addFlashAttribute("successMessage", "Referral letter successfully emailed to " + recipientEmail);
+
+        } catch (DocumentException | IOException e) {
+            e.printStackTrace();
+            redirectAttributes.addFlashAttribute("errorMessage", "Error generating or sending PDF: " + e.getMessage());
+        } catch (Exception e) {
+            e.printStackTrace();
+            redirectAttributes.addFlashAttribute("errorMessage", "An unexpected error occurred: " + e.getMessage());
+        }
+        return "redirect:/admin/dashboard#doctor-referrals"; 
+    }
     
  // --- NEW: Endpoint for Marking Appointment as No Show ---
     @PostMapping("/admin/appointments/no-show/{id}")

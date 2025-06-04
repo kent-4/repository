@@ -2,7 +2,6 @@
 package com.clinic.appointment_system.model;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.FutureOrPresent; // Use FutureOrPresent
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -69,6 +68,9 @@ public class Appointment {
 
     @Column(length = 50)
     private String internalReferralStatus; // e.g., "Pending Staff Action", "Patient Contacted", "Services Booked", "Patient Declined"
+    
+    @Column(nullable = true) // New field to store the ID of a linked external referral
+    private Long primaryExternalReferralId;
 
 
     @PrePersist // Automatically set createdAt before persisting

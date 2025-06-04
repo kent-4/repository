@@ -1,218 +1,350 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
+
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="'Service Result - ' + ${serviceAppointment.patient?.firstName} + ' ' + ${serviceAppointment.patient?.lastName} + ' - Our Clinic'">Service Result</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" th:href="@{/css/print-results.css}">
-    <style>
-        /* Screen-only styles can go here, print styles in print-results.css */
-        body {
-            font-family: Arial, sans-serif; /* A common sans-serif for screen readability */
-            color: #333;
-            background-color: #f4f7f9;
-        }
-        .report-container {
-            max-width: 880px; /* Slightly wider for screen, print CSS can adjust */
-            margin: 20px auto;
-            padding: 25px;
-            background-color: #fff;
-            border: 1px solid #dee2e6;
-            box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,.075);
-            border-radius: .375rem;
-        }
-        .report-header {
-            text-align: center;
-            margin-bottom: 25px;
-            border-bottom: 2px solid #005A9C; /* Clinic primary color */
-            padding-bottom: 15px;
-        }
-        .report-header img.logo { max-height: 70px; margin-bottom: 10px; }
-        .report-header h2.clinic-name { margin: 5px 0; font-size: 1.9em; font-weight: bold; color: #005A9C; }
-        .report-header p.clinic-details { margin: 2px 0; font-size: 0.9em; color: #555; }
-        
-        .report-title { text-align: center; margin-bottom: 25px; font-size: 1.6em; font-weight: bold; color: #333; }
-        
-        .section { margin-bottom: 25px; }
-        .section-title {
-            font-weight: bold;
-            font-size: 1.2em;
-            color: #005A9C;
-            margin-bottom: 12px;
-            border-bottom: 1px solid #e0e5eb;
-            padding-bottom: 6px;
-        }
-        .info-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); /* Responsive columns */
-            gap: 8px 20px;
-            font-size: 0.95em;
-        }
-        .info-grid .label { font-weight: 600; color: #495057; display: inline-block; min-width: 140px; } /* For consistent label width */
-        .info-grid .value { color: #212529; }
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title
+		th:text="'Service Result - ' + ${serviceAppointment.patient?.firstName} + ' ' + ${serviceAppointment.patient?.lastName} + ' - Our Clinic'">
+		Service Result</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+	<link rel="stylesheet" th:href="@{/css/print-results.css}">
+	<style>
+		/* Screen-only styles can go here, print styles in print-results.css */
+		body {
+			font-family: Arial, sans-serif;
+			/* A common sans-serif for screen readability */
+			color: #333;
+			background-color: #f4f7f9;
+		}
 
-        .parameters-table { margin-top: 15px; font-size: 0.9em; }
-        .parameters-table th { background-color: #f8f9fa; font-weight: 600; }
-        .parameters-table td, .parameters-table th { padding: 0.5rem 0.75rem; vertical-align: top; }
-        
-        .interpretation-flag-HIGH, .interpretation-flag-CRITICAL_HIGH { color: #dc3545; font-weight: bold; } /* Red */
-        .interpretation-flag-LOW, .interpretation-flag-CRITICAL_LOW { color: #0d6efd; font-weight: bold; }   /* Blue */
-        .interpretation-flag-ABNORMAL { color: #fd7e14; font-weight: bold; } /* Orange */
-        .interpretation-flag-POSITIVE, .interpretation-flag-REACTIVE, .interpretation-flag-DETECTED { color: #dc3545; font-weight: bold; }
-        .interpretation-flag-BORDERLINE { color: #ffc107; } /* Yellow */
+		.report-container {
+			max-width: 880px;
+			/* Slightly wider for screen, print CSS can adjust */
+			margin: 20px auto;
+			padding: 25px;
+			background-color: #fff;
+			border: 1px solid #dee2e6;
+			box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, .075);
+			border-radius: .375rem;
+		}
+
+		.report-header {
+			text-align: center;
+			margin-bottom: 25px;
+			border-bottom: 2px solid #005A9C;
+			/* Clinic primary color */
+			padding-bottom: 15px;
+		}
+
+		.report-header img.logo {
+			max-height: 70px;
+			margin-bottom: 10px;
+		}
+
+		.report-header h2.clinic-name {
+			margin: 5px 0;
+			font-size: 1.9em;
+			font-weight: bold;
+			color: #005A9C;
+		}
+
+		.report-header p.clinic-details {
+			margin: 2px 0;
+			font-size: 0.9em;
+			color: #555;
+		}
+
+		.report-title {
+			text-align: center;
+			margin-bottom: 25px;
+			font-size: 1.6em;
+			font-weight: bold;
+			color: #333;
+		}
+
+		.section {
+			margin-bottom: 25px;
+		}
+
+		.section-title {
+			font-weight: bold;
+			font-size: 1.2em;
+			color: #005A9C;
+			margin-bottom: 12px;
+			border-bottom: 1px solid #e0e5eb;
+			padding-bottom: 6px;
+		}
+
+		.info-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+			/* Responsive columns */
+			gap: 8px 20px;
+			font-size: 0.95em;
+		}
+
+		.info-grid .label {
+			font-weight: 600;
+			color: #495057;
+			display: inline-block;
+			min-width: 140px;
+		}
+
+		/* For consistent label width */
+		.info-grid .value {
+			color: #212529;
+		}
+
+		.parameters-table {
+			margin-top: 15px;
+			font-size: 0.9em;
+		}
+
+		.parameters-table th {
+			background-color: #f8f9fa;
+			font-weight: 600;
+		}
+
+		.parameters-table td,
+		.parameters-table th {
+			padding: 0.5rem 0.75rem;
+			vertical-align: top;
+		}
+
+		.interpretation-flag-HIGH,
+		.interpretation-flag-CRITICAL_HIGH {
+			color: #dc3545;
+			font-weight: bold;
+		}
+
+		/* Red */
+		.interpretation-flag-LOW,
+		.interpretation-flag-CRITICAL_LOW {
+			color: #0d6efd;
+			font-weight: bold;
+		}
+
+		/* Blue */
+		.interpretation-flag-ABNORMAL {
+			color: #fd7e14;
+			font-weight: bold;
+		}
+
+		/* Orange */
+		.interpretation-flag-POSITIVE,
+		.interpretation-flag-REACTIVE,
+		.interpretation-flag-DETECTED {
+			color: #dc3545;
+			font-weight: bold;
+		}
+
+		.interpretation-flag-BORDERLINE {
+			color: #ffc107;
+		}
+
+		/* Yellow */
 
 
-        .overall-summary-section { margin-top: 20px; }
-        .overall-summary-notes {
-            padding: 15px;
-            border: 1px solid #e0e5eb;
-            background-color: #fdfdfd;
-            white-space: pre-wrap;
-            font-size: 0.95em;
-            min-height: 80px;
-            border-radius: .25rem;
-        }
-        .report-footer-info {
-            margin-top: 35px;
-            padding-top: 15px;
-            border-top: 1px solid #ccc;
-            font-size: 0.85em;
-            color: #6c757d;
-        }
-        .report-footer-info .signature-area { margin-top: 30px; }
-        .report-footer-info .signature-line { border-bottom: 1px solid #555; width: 280px; margin: 40px 0 5px 0; }
-        
-        .print-button-container { text-align: center; margin-bottom: 25px; padding: 15px; background-color: #e9ecef; border-radius: .25rem; }
-    </style>
+		.overall-summary-section {
+			margin-top: 20px;
+		}
+
+		.overall-summary-notes {
+			padding: 15px;
+			border: 1px solid #e0e5eb;
+			background-color: #fdfdfd;
+			white-space: pre-wrap;
+			font-size: 0.95em;
+			min-height: 80px;
+			border-radius: .25rem;
+		}
+
+		.report-footer-info {
+			margin-top: 35px;
+			padding-top: 15px;
+			border-top: 1px solid #ccc;
+			font-size: 0.85em;
+			color: #6c757d;
+		}
+
+		.report-footer-info .signature-area {
+			margin-top: 30px;
+		}
+
+		.report-footer-info .signature-line {
+			border-bottom: 1px solid #555;
+			width: 280px;
+			margin: 40px 0 5px 0;
+		}
+
+		.print-button-container {
+			text-align: center;
+			margin-bottom: 25px;
+			padding: 15px;
+			background-color: #e9ecef;
+			border-radius: .25rem;
+		}
+	</style>
 </head>
+
 <body>
 
-<div class="report-container">
-    <div class="print-button-container no-print">
-        <button type="button" class="btn btn-primary" onclick="window.print();">
-            <i class="bi bi-printer-fill"></i> Print / Save as PDF
-        </button>
-        <a th:href="@{/doctor/dashboard}" class="btn btn-secondary">
-            <i class="bi bi-arrow-left-circle"></i> Back to Dashboard
-        </a>
-    </div>
+	<div class="report-container">
+		<div class="print-button-container no-print">
+			<button type="button" class="btn btn-primary" onclick="window.print();">
+				<i class="bi bi-printer-fill"></i> Print / Save as PDF
+			</button>
+			<a th:href="@{/doctor/dashboard}" class="btn btn-secondary">
+				<i class="bi bi-arrow-left-circle"></i> Back to Dashboard
+			</a>
+		</div>
 
-    <header class="report-header">
-        <img th:src="@{/images/clinic-logo.png}" alt="Clinic Logo" class="logo" onerror="this.style.display='none'"/>
-        <h2 class="clinic-name" th:text="${clinicName ?: 'Our Clinic'}">Clinic Name</h2>
-        <p class="clinic-details" th:text="${clinicAddress ?: '123 Health Street, Wellness City, Metro Manila'}"></p>
-        <p class="clinic-details" th:text="${clinicContact ?: 'Phone: (000) 123-4567 | Email: contact@ourclinic.com'}"></p>
-    </header>
+		<header class="report-header">
+			<img th:src="@{/images/clinic-logo.png}" alt="Clinic Logo" class="logo"
+				onerror="this.style.display='none'" />
+			<h2 class="clinic-name" th:text="${clinicName ?: 'Our Clinic'}">Clinic Name</h2>
+			<p class="clinic-details" th:text="${clinicAddress ?: '123 Health Street, Wellness City, Metro Manila'}">
+			</p>
+			<p class="clinic-details"
+				th:text="${clinicContact ?: 'Phone: (000) 123-4567 | Email: contact@ourclinic.com'}"></p>
+		</header>
 
-    <h3 class="report-title" th:text="${#strings.toUpperCase(serviceAppointment.services[0]?.name ?: 'Service')} + ' Report'">Service Report</h3>
+		<h3 class="report-title"
+			th:text="${#strings.toUpperCase(serviceAppointment.services[0]?.name ?: 'Service')} + ' Report'">Service
+			Report</h3>
 
-    <section class="section patient-info">
-        <div class="section-title">Patient Information</div>
-        <div class="info-grid">
-            <div><span class="label">Full Name:</span> <span class="value" th:text="${serviceAppointment.patient?.firstName + ' ' + serviceAppointment.patient?.lastName}"></span></div>
-            <div><span class="label">Patient ID:</span> <span class="value" th:text="${serviceAppointment.patient?.patientId ?: 'N/A'}"></span></div>
-            <div><span class="label">Email:</span> <span class="value" th:text="${serviceAppointment.patient?.email ?: 'N/A'}"></span></div>
-            <div><span class="label">Phone:</span> <span class="value" th:text="${serviceAppointment.patient?.phoneNumber ?: 'N/A'}"></span></div>
-            </div>
-    </section>
+		<section class="section patient-info">
+			<div class="section-title">Patient Information</div>
+			<div class="info-grid">
+				<div><span class="label">Full Name:</span> <span class="value"
+						th:text="${serviceAppointment.patient?.firstName + ' ' + serviceAppointment.patient?.lastName}"></span>
+				</div>
+				<div><span class="label">Patient ID:</span> <span class="value"
+						th:text="${serviceAppointment.patient?.patientId ?: 'N/A'}"></span></div>
+				<div><span class="label">Email:</span> <span class="value"
+						th:text="${serviceAppointment.patient?.email ?: 'N/A'}"></span></div>
+				<div><span class="label">Phone:</span> <span class="value"
+						th:text="${serviceAppointment.patient?.phoneNumber ?: 'N/A'}"></span></div>
+			</div>
+		</section>
 
-    <section class="section service-report-details">
-        <div class="section-title">Service & Report Details</div>
-        <div class="info-grid">
-            <div><span class="label">Service(s) Performed:</span>
-                <span class="value" th:each="service, iterStat : ${serviceAppointment.services}"
-                      th:text="${service.name + (iterStat.last ? '' : ', ')}"></span>
-            </div>
-            <div><span class="label">Appointment ID:</span> <span class="value" th:text="${serviceAppointment.id}"></span></div>
-            <div><span class="label">Appointment Date:</span> <span class="value" th:text="${#temporals.format(serviceAppointment.appointmentDate, 'MMMM dd, yyyy HH:mm')}"></span></div>
-            <div th:if="${serviceAppointment.result?.specimenCollectionTimestamp}">
-                <span class="label">Specimen Collection:</span> <span class="value" th:text="${#temporals.format(serviceAppointment.result.specimenCollectionTimestamp, 'MMMM dd, yyyy HH:mm')}"></span>
-            </div>
-             <div th:if="${serviceAppointment.result?.testPanelType}">
-                <span class="label">Test Panel Type:</span> <span class="value" th:text="${serviceAppointment.result.testPanelType}"></span>
-            </div>
-             <div th:if="${serviceAppointment.result?.examType}">
-                <span class="label">Exam Type:</span> <span class="value" th:text="${serviceAppointment.result.examType}"></span>
-            </div>
-            <div><span class="label">Result Entry Date:</span> <span class="value" th:text="${serviceAppointment.result != null ? #temporals.format(serviceAppointment.result.resultEntryTimestamp, 'MMMM dd, yyyy HH:mm') : 'N/A'}"></span></div>
-        </div>
-    </section>
+		<section class="section service-report-details">
+			<div class="section-title">Service & Report Details</div>
+			<div class="info-grid">
+				<div><span class="label">Service(s) Performed:</span>
+					<span class="value" th:each="service, iterStat : ${serviceAppointment.services}"
+						th:text="${service.name + (iterStat.last ? '' : ', ')}"></span>
+				</div>
+				<div><span class="label">Appointment ID:</span> <span class="value"
+						th:text="${serviceAppointment.id}"></span></div>
+				<div><span class="label">Appointment Date:</span> <span class="value"
+						th:text="${#temporals.format(serviceAppointment.appointmentDate, 'MMMM dd, yyyy HH:mm')}"></span>
+				</div>
+				<div th:if="${serviceAppointment.result?.specimenCollectionTimestamp}">
+					<span class="label">Specimen Collection:</span> <span class="value"
+						th:text="${#temporals.format(serviceAppointment.result.specimenCollectionTimestamp, 'MMMM dd, yyyy HH:mm')}"></span>
+				</div>
+				<div th:if="${serviceAppointment.result?.testPanelType}">
+					<span class="label">Test Panel Type:</span> <span class="value"
+						th:text="${serviceAppointment.result.testPanelType}"></span>
+				</div>
+				<div th:if="${serviceAppointment.result?.examType}">
+					<span class="label">Exam Type:</span> <span class="value"
+						th:text="${serviceAppointment.result.examType}"></span>
+				</div>
+				<div><span class="label">Result Entry Date:</span> <span class="value"
+						th:text="${serviceAppointment.result != null ? #temporals.format(serviceAppointment.result.resultEntryTimestamp, 'MMMM dd, yyyy HH:mm') : 'N/A'}"></span>
+				</div>
+			</div>
+		</section>
 
-    <section class="section detailed-results" th:if="${serviceAppointment.result != null and serviceAppointment.result.parameters != null and !serviceAppointment.result.parameters.isEmpty()}">
-        <div class="section-title">Detailed Parameters</div>
-        <div class="table-responsive">
-            <table class="table table-sm table-bordered parameters-table">
-                <thead>
-                    <tr>
-                        <th>Parameter</th>
-                        <th>Result</th>
-                        <th>Unit</th>
-                        <th>Reference Range</th>
-                        <th>Flag</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr th:each="resultParam : ${serviceAppointment.result.parameters}" th:attr="data-param-name=${resultParam.parameterName}">
-    <td th:text="${resultParam.parameterName}"></td>
-    <td th:text="${resultParam.valueNumeric != null ? #numbers.formatDecimal(resultParam.valueNumeric, 1, 2) : resultParam.valueString != null ? resultParam.valueString : (resultParam.valueBoolean != null ? (resultParam.valueBoolean ? 'Positive/Detected' : 'Negative/Not Detected') : 'N/A')}"></td>
-    <td th:text="${resultParam.unit ?: '-'}"></td>
-    <td th:text="${resultParam.referenceRange ?: '-'}"></td>
-    <td>
-       <span th:if="${resultParam.interpretationFlag}"
-             th:text="${#strings.replace(resultParam.interpretationFlag.toString(), '_', ' ')}"
-             th:class="'interpretation-flag interpretation-flag-' + ${resultParam.interpretationFlag.toString()}">
-       </span>
-       <span th:unless="${resultParam.interpretationFlag}">-</span>
-    </td>
-</tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-    <section th:if="${serviceAppointment.result == null or serviceAppointment.result.parameters == null or serviceAppointment.result.parameters.isEmpty() and (serviceAppointment.result.overallSummaryOrInterpretation == null or #strings.isEmpty(serviceAppointment.result.overallSummaryOrInterpretation))}">
-         <p class="text-muted mt-3">No detailed parameters or summary recorded for this service.</p>
-    </section>
-
-
-    <section class="section overall-summary-section" th:if="${serviceAppointment.result != null and serviceAppointment.result.overallSummaryOrInterpretation != null and !#strings.isEmpty(serviceAppointment.result.overallSummaryOrInterpretation)}">
-        <div class="section-title">Overall Summary / Interpretation</div>
-        <div class="overall-summary-notes" th:text="${serviceAppointment.result.overallSummaryOrInterpretation}">
-        </div>
-    </section>
-    
-    <section class="section attachment-info" th:if="${serviceAppointment.result != null and serviceAppointment.result.externalReportUrl != null and !#strings.isEmpty(serviceAppointment.result.externalReportUrl)}">
-        <div class="section-title">Attachment / External Report</div>
-        <p>
-            <span th:text="${serviceAppointment.result.attachmentDescription ?: 'View attached report:'}"></span>
-            <a th:href="${serviceAppointment.result.externalReportUrl}" target="_blank" th:text="${serviceAppointment.result.externalReportUrl}"></a>
-        </p>
-    </section>
+		<section class="section detailed-results"
+			th:if="${serviceAppointment.result != null and serviceAppointment.result.parameters != null and !serviceAppointment.result.parameters.isEmpty()}">
+			<div class="section-title">Detailed Parameters</div>
+			<div class="table-responsive">
+				<table class="table table-sm table-bordered parameters-table">
+					<thead>
+						<tr>
+							<th>Parameter</th>
+							<th>Result</th>
+							<th>Unit</th>
+							<th>Reference Range</th>
+							<th>Flag</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr th:each="resultParam : ${serviceAppointment.result.parameters}"
+							th:attr="data-param-name=${resultParam.parameterName}">
+							<td th:text="${resultParam.parameterName}"></td>
+							<td
+								th:text="${resultParam.valueNumeric != null ? #numbers.formatDecimal(resultParam.valueNumeric, 1, 2) : resultParam.valueString != null ? resultParam.valueString : (resultParam.valueBoolean != null ? (resultParam.valueBoolean ? 'Positive/Detected' : 'Negative/Not Detected') : 'N/A')}">
+							</td>
+							<td th:text="${resultParam.unit ?: '-'}"></td>
+							<td th:text="${resultParam.referenceRange ?: '-'}"></td>
+							<td>
+								<span th:if="${resultParam.interpretationFlag}"
+									th:text="${#strings.replace(resultParam.interpretationFlag.toString(), '_', ' ')}"
+									th:class="'interpretation-flag interpretation-flag-' + ${resultParam.interpretationFlag.toString()}">
+								</span>
+								<span th:unless="${resultParam.interpretationFlag}">-</span>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+		<section
+			th:if="${serviceAppointment.result == null or serviceAppointment.result.parameters == null or serviceAppointment.result.parameters.isEmpty() and (serviceAppointment.result.overallSummaryOrInterpretation == null or #strings.isEmpty(serviceAppointment.result.overallSummaryOrInterpretation))}">
+			<p class="text-muted mt-3">No detailed parameters or summary recorded for this service.</p>
+		</section>
 
 
-    <footer class="report-footer-info">
-        <div class="row">
-            <div class="col-md-6">
-                <strong>Performed / Results Entered By:</strong><br/>
-                <span th:if="${serviceAppointment.result?.enteredByStaff}"
-                      th:text="${serviceAppointment.result.enteredByStaff.firstName + ' ' + serviceAppointment.result.enteredByStaff.lastName + ' (' + serviceAppointment.result.enteredByStaff.role + ')'}"></span>
-                <span th:unless="${serviceAppointment.result?.enteredByStaff}">N/A</span>
-                <div class="signature-line"></div>
-                Signature Over Printed Name
-            </div>
-            <div class="col-md-6 text-md-end">
-                <strong>Reviewed By (Doctor):</strong><br/>
-                <span th:text="${reviewingDoctorName}"></span> <div class="signature-line ms-md-auto"></div>
-                Signature Over Printed Name
-            </div>
-        </div>
-        <hr style="margin-top: 20px;"/>
-        <p class="text-center mt-2">
-            Generated: <span th:text="${#temporals.format(#temporals.createNow(), 'MMMM dd, yyyy HH:mm:ss')}"></span><br/>
-            <span th:text="${clinicName ?: 'Our Clinic'}"></span> - This is a confidential medical report.
-        </p>
-    </footer>
+		<section class="section overall-summary-section"
+			th:if="${serviceAppointment.result != null and serviceAppointment.result.overallSummaryOrInterpretation != null and !#strings.isEmpty(serviceAppointment.result.overallSummaryOrInterpretation)}">
+			<div class="section-title">Overall Summary / Interpretation</div>
+			<div class="overall-summary-notes" th:text="${serviceAppointment.result.overallSummaryOrInterpretation}">
+			</div>
+		</section>
 
-</div></body>
+		<section class="section attachment-info"
+			th:if="${serviceAppointment.result != null and serviceAppointment.result.externalReportUrl != null and !#strings.isEmpty(serviceAppointment.result.externalReportUrl)}">
+			<div class="section-title">Attachment / External Report</div>
+			<p>
+				<span th:text="${serviceAppointment.result.attachmentDescription ?: 'View attached report:'}"></span>
+				<a th:href="${serviceAppointment.result.externalReportUrl}" target="_blank"
+					th:text="${serviceAppointment.result.externalReportUrl}"></a>
+			</p>
+		</section>
+
+
+		<footer class="report-footer-info">
+			<div class="row">
+				<div class="col-md-6">
+					<strong>Performed / Results Entered By:</strong><br />
+					<span th:if="${serviceAppointment.result?.enteredByStaff}"
+						th:text="${serviceAppointment.result.enteredByStaff.firstName + ' ' + serviceAppointment.result.enteredByStaff.lastName + ' (' + serviceAppointment.result.enteredByStaff.role + ')'}"></span>
+					<span th:unless="${serviceAppointment.result?.enteredByStaff}">N/A</span>
+					<div class="signature-line"></div>
+					Signature Over Printed Name
+				</div>
+				<div class="col-md-6 text-md-end">
+					<strong>Reviewed By (Doctor):</strong><br />
+					<span th:text="${reviewingDoctorName}"></span>
+					<div class="signature-line ms-md-auto"></div>
+					Signature Over Printed Name
+				</div>
+			</div>
+			<hr style="margin-top: 20px;" />
+			<p class="text-center mt-2">
+				Generated: <span
+					th:text="${#temporals.format(#temporals.createNow(), 'MMMM dd, yyyy HH:mm:ss')}"></span><br />
+				<span th:text="${clinicName ?: 'Our Clinic'}"></span> - This is a confidential medical report.
+			</p>
+		</footer>
+
+	</div>
+</body>
+
 </html>
