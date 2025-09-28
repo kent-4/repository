@@ -80,37 +80,5 @@ public class Appointment {
     
     
 
-    // Lombok @Data provides getters and setters
-
-    // Removed: setAppointmentDate(String) and parseAppointmentDate() methods
-    // Removed: setAvailability(DoctorAvailability) method and the @ManyToOne link if decided obsolete.
-    // Keep the link for now if historical data relies on it, but don't use it for new bookings.
-    // @ManyToOne
-    // @JoinColumn(name = "availability_id") // Make nullable if removing mandatory link
-    // private DoctorAvailability availability;
-
-    // Getters and Setters for Timestamps (provided by @Data)
-    // public LocalDateTime getCreatedAt() { ... }
-    // public void setCreatedAt(LocalDateTime createdAt) { ... }
-    // public LocalDateTime getConfirmedAt() { ... }
-    // public void setConfirmedAt(LocalDateTime confirmedAt) { ... }
-    // public LocalDateTime getCompletedAt() { ... }
-    // public void setCompletedAt(LocalDateTime completedAt) { ... }
-     public LocalDateTime getCancelledAt() { return cancelledAt; }
-     public void setCancelledAt(LocalDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
-
-
-    // Other getters/setters (provided by @Data)
-    // public Long getAppointmentId() { ... }
-	// public void setAppointmentId(Long appointmentId) { ... }
-	// public Patient getPatient() { ... }
-	// public void setPatient(Patient patient) { ... }
-	// public Doctor getDoctor() { ... }
-	// public void setDoctor(Doctor doctor) { ... }
-	// public LocalDateTime getAppointmentDate() { ... }
-    // public void setAppointmentDate(LocalDateTime appointmentDate) { ... }
-	// public String getReason() { ... }
-	// public void setReason(String reason) { ... }
-	// public String getStatus() { ... }
-	// public void setStatus(String status) { ... }
+    
 }
